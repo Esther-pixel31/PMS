@@ -1,0 +1,23 @@
+import enum
+from sqlalchemy import Column, String, Enum
+from sqlalchemy.orm import relationship
+
+from app.core.database import Base
+from app.models.mixins import UUIDPkMixin, TimestampMixin, OrgScopedMixin
+
+
+class UserRole(str, enum.Enum):
+    admin = "admin"
+    manager = "manager"
+    staff = "staff"
+
+
+class User(Base, UUIDPkMixin, TimestampMixin, OrgScopedMixin):
+    __tablename__ = "users"
+
+    email = Column(String, unique=True, nullable=False, index=True)
+    hashed_password = Column(String, nullable=False)
+    full_name = Column(String, nullable=False)
+    role = Column(Enum(UserRole), default=UserRole.staff, nullable=False)
+
+    organization = relationship("Organization", back_populates="users")
