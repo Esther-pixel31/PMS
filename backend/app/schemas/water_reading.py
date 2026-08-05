@@ -15,10 +15,12 @@ class WaterReadingCreate(BaseModel):
     # the last recorded current_reading as the new previous_reading automatically.
 
 
-class WaterReadingRead(BaseModel):
-    model_config = {"from_attributes": True}
+class WaterReadingUpdate(BaseModel):
+    current_reading: float | None = None
+    rate_per_unit: float | None = None
 
-    id: uuid.UUID
+
+class WaterReadingRead(ReadSchema):
     unit_id: uuid.UUID
     reading_date: date
     previous_reading: float

@@ -2,32 +2,60 @@ import uuid
 from fastapi import APIRouter, HTTPException, Query
 
 from app.core.database import DbSession, save
+from app.core.current_org import CurrentOrg
 from app.models.lease import Lease
 from app.models.unit import Unit, UnitStatus
+from app.models.property import Property
 from app.models.tenant import Tenant
-from app.schemas.lease import LeaseCreate, LeaseEnd, LeaseRead
+from app.schemas.lease import LeaseCreate, LeaseEnd, LeaseRead, LeaseUpdate
 
 router = APIRouter(prefix="/leases", tags=["leases"])
 
 
+def _org_scoped_lease_query(db: DbSession, org_id: uuid.UUID):
+    """Leases don't have organization_id directly - reach it via Unit -> Property."""
+    return (
+        db.query(Lease)
+        .join(Unit, Lease.unit_id == Unit.id)
+        .join(Property, Unit.property_id == Property.id)
+        .filter(Property.organization_id == org_id)
+    )
+
+
 @router.get("/", response_model=list[LeaseRead])
-def list_leases(db: DbSession, unit_id: uuid.UUID | None = Query(default=None)):
-    query = db.query(Lease)
+def list_leases(db: DbSession, org: CurrentOrg, unit_id: uuid.UUID | None = Query(default=None)):
+    query = _org_scoped_lease_query(db, org.id)
     if unit_id:
         query = query.filter(Lease.unit_id == unit_id)
     return query.all()
 
 
+@router.get("/{lease_id}", response_model=LeaseRead)
+def get_lease(lease_id: uuid.UUID, db: DbSession, org: CurrentOrg):
+    lease = _org_scoped_lease_query(db, org.id).filter(Lease.id == lease_id).first()
+    if not lease:
+        raise HTTPException(status_code=404, detail="Lease not found")
+    return lease
+
+
 @router.post("/", response_model=LeaseRead, status_code=201)
-def create_lease(payload: LeaseCreate, db: DbSession):
-    unit = db.query(Unit).filter(Unit.id == payload.unit_id).first()
+def create_lease(payload: LeaseCreate, db: DbSession, org: CurrentOrg):
+    unit = (
+        db.query(Unit)
+        .join(Property)
+        .filter(Unit.id == payload.unit_id, Property.organization_id == org.id)
+        .first()
+    )
     if not unit:
         raise HTTPException(status_code=404, detail="Unit not found")
 
     if unit.status == UnitStatus.occupied:
         raise HTTPException(status_code=409, detail="Unit already has an active lease")
 
-    tenant = db.query(Tenant).filter(Tenant.id == payload.tenant_id).first()
+    tenant = db.query(Tenant).filter(
+        Tenant.id == payload.tenant_id,
+        Tenant.organization_id == org.id,
+    ).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
 
@@ -41,9 +69,9 @@ def create_lease(payload: LeaseCreate, db: DbSession):
 
 
 @router.patch("/{lease_id}/end", response_model=LeaseRead)
-def end_lease(lease_id: uuid.UUID, payload: LeaseEnd, db: DbSession):
+def end_lease(lease_id: uuid.UUID, payload: LeaseEnd, db: DbSession, org: CurrentOrg):
     """Tenant moves out - close the lease, free up the unit. Nothing gets deleted."""
-    lease = db.query(Lease).filter(Lease.id == lease_id).first()
+    lease = _org_scoped_lease_query(db, org.id).filter(Lease.id == lease_id).first()
     if not lease:
         raise HTTPException(status_code=404, detail="Lease not found")
 
@@ -55,3 +83,28 @@ def end_lease(lease_id: uuid.UUID, payload: LeaseEnd, db: DbSession):
         unit.status = UnitStatus.vacant
 
     return save(db, lease)
+
+
+@router.put("/{lease_id}", response_model=LeaseRead)
+def update_lease(lease_id: uuid.UUID, payload: LeaseUpdate, db: DbSession, org: CurrentOrg):
+    lease = _org_scoped_lease_query(db, org.id).filter(Lease.id == lease_id).first()
+    if not lease:
+        raise HTTPException(status_code=404, detail="Lease not found")
+
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(lease, field, value)
+
+    return save(db, lease)
+
+
+@router.delete("/{lease_id}", status_code=204)
+def delete_lease(lease_id: uuid.UUID, db: DbSession, org: CurrentOrg):
+    lease = _org_scoped_lease_query(db, org.id).filter(Lease.id == lease_id).first()
+    if not lease:
+        raise HTTPException(status_code=404, detail="Lease not found")
+
+    if lease.invoices:
+        raise HTTPException(status_code=409, detail="Lease has invoices - can't delete a lease with billing history")
+
+    db.delete(lease)
+    db.commit()

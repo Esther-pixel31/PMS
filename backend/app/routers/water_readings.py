@@ -3,29 +3,51 @@ from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import extract
 
 from app.core.database import DbSession, save
+from app.core.current_org import CurrentOrg
 from app.models.water_reading import WaterReading
 from app.models.unit import Unit
-from app.schemas.water_reading import WaterReadingCreate, WaterReadingRead
+from app.models.property import Property
+from app.models.invoice import Invoice
+from app.schemas.water_reading import WaterReadingCreate, WaterReadingRead, WaterReadingUpdate
 
 router = APIRouter(prefix="/water-readings", tags=["water-readings"])
 
 
+def _org_scoped_reading_query(db: DbSession, org_id: uuid.UUID):
+    """Water readings don't have organization_id directly - reach it via Unit -> Property."""
+    return (
+        db.query(WaterReading)
+        .join(Unit, WaterReading.unit_id == Unit.id)
+        .join(Property, Unit.property_id == Property.id)
+        .filter(Property.organization_id == org_id)
+    )
+
+
 @router.get("/", response_model=list[WaterReadingRead])
-def list_water_readings(db: DbSession, unit_id: uuid.UUID | None = Query(default=None)):
-    query = db.query(WaterReading)
+def list_water_readings(db: DbSession, org: CurrentOrg, unit_id: uuid.UUID | None = Query(default=None)):
+    query = _org_scoped_reading_query(db, org.id)
     if unit_id:
         query = query.filter(WaterReading.unit_id == unit_id)
     return query.order_by(WaterReading.reading_date.desc()).all()
 
 
+@router.get("/{reading_id}", response_model=WaterReadingRead)
+def get_water_reading(reading_id: uuid.UUID, db: DbSession, org: CurrentOrg):
+    reading = _org_scoped_reading_query(db, org.id).filter(WaterReading.id == reading_id).first()
+    if not reading:
+        raise HTTPException(status_code=404, detail="Water reading not found")
+    return reading
+
+
 @router.post("/", response_model=WaterReadingRead, status_code=201)
-def create_water_reading(payload: WaterReadingCreate, db: DbSession):
-    unit = db.query(Unit).filter(Unit.id == payload.unit_id).first()
+def create_water_reading(payload: WaterReadingCreate, db: DbSession, org: CurrentOrg):
+    unit = db.query(Unit).join(Property).filter(
+        Unit.id == payload.unit_id,
+        Property.organization_id == org.id,
+    ).first()
     if not unit:
         raise HTTPException(status_code=404, detail="Unit not found")
 
-    # Block a second reading for the same unit in the same month/year
-    # (mirrors the old system's one-reading-per-tenant-per-month rule)
     duplicate = (
         db.query(WaterReading)
         .filter(
@@ -72,3 +94,32 @@ def create_water_reading(payload: WaterReadingCreate, db: DbSession):
         previous_reading=previous_reading,
     )
     return save(db, reading)
+
+
+@router.put("/{reading_id}", response_model=WaterReadingRead)
+def update_water_reading(reading_id: uuid.UUID, payload: WaterReadingUpdate, db: DbSession, org: CurrentOrg):
+    reading = _org_scoped_reading_query(db, org.id).filter(WaterReading.id == reading_id).first()
+    if not reading:
+        raise HTTPException(status_code=404, detail="Water reading not found")
+
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(reading, field, value)
+
+    if reading.current_reading < reading.previous_reading:
+        raise HTTPException(status_code=400, detail="Current reading can't be less than previous reading")
+
+    return save(db, reading)
+
+
+@router.delete("/{reading_id}", status_code=204)
+def delete_water_reading(reading_id: uuid.UUID, db: DbSession, org: CurrentOrg):
+    reading = _org_scoped_reading_query(db, org.id).filter(WaterReading.id == reading_id).first()
+    if not reading:
+        raise HTTPException(status_code=404, detail="Water reading not found")
+
+    linked_invoice = db.query(Invoice).filter(Invoice.water_reading_id == reading_id).first()
+    if linked_invoice:
+        raise HTTPException(status_code=409, detail="This reading is linked to an invoice and can't be deleted")
+
+    db.delete(reading)
+    db.commit()

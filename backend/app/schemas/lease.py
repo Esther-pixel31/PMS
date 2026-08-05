@@ -23,6 +23,11 @@ class LeaseEnd(BaseModel):
     end_date: date
     status: LeaseStatus = LeaseStatus.ended
 
+class LeaseUpdate(BaseModel):
+    start_date: date | None = None
+    end_date: date | None = None
+    deposit_amount: float | None = None
+    status: LeaseStatus | None = None
 
 class LeaseRead(LeaseBase, ReadSchema):
     pass

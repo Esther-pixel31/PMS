@@ -2,24 +2,23 @@ import uuid
 from fastapi import APIRouter, HTTPException
 
 from app.core.database import DbSession, save
+from app.core.current_org import CurrentOrg
 from app.models.tenant import Tenant
 from app.models.lease import Lease, LeaseStatus
 from app.schemas.tenant import TenantCreate, TenantUpdate, TenantRead, TenantReadDetailed
 
 router = APIRouter(prefix="/tenants", tags=["tenants"])
 
-PLACEHOLDER_ORG_ID = uuid.UUID("00000000-0000-0000-0000-000000000000")
-
 
 @router.get("/", response_model=list[TenantRead])
-def list_tenants(db: DbSession):
-    return db.query(Tenant).filter(Tenant.organization_id == PLACEHOLDER_ORG_ID).all()
+def list_tenants(db: DbSession, org: CurrentOrg):
+    return db.query(Tenant).filter(Tenant.organization_id == org.id).all()
 
 
 @router.get("/detailed", response_model=list[TenantReadDetailed])
-def list_tenants_detailed(db: DbSession):
-    """Matches the old tenants listing page - includes house/rent info from the active lease."""
-    tenants = db.query(Tenant).filter(Tenant.organization_id == PLACEHOLDER_ORG_ID).all()
+def list_tenants_detailed(db: DbSession, org: CurrentOrg):
+    """Includes house/rent info from each tenant's active lease, for the dashboard table."""
+    tenants = db.query(Tenant).filter(Tenant.organization_id == org.id).all()
 
     result = []
     for tenant in tenants:
@@ -36,15 +35,29 @@ def list_tenants_detailed(db: DbSession):
     return result
 
 
+@router.get("/{tenant_id}", response_model=TenantRead)
+def get_tenant(tenant_id: uuid.UUID, db: DbSession, org: CurrentOrg):
+    tenant = db.query(Tenant).filter(
+        Tenant.id == tenant_id,
+        Tenant.organization_id == org.id,
+    ).first()
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    return tenant
+
+
 @router.post("/", response_model=TenantRead, status_code=201)
-def create_tenant(payload: TenantCreate, db: DbSession):
-    tenant = Tenant(**payload.model_dump(), organization_id=PLACEHOLDER_ORG_ID)
+def create_tenant(payload: TenantCreate, db: DbSession, org: CurrentOrg):
+    tenant = Tenant(**payload.model_dump(), organization_id=org.id)
     return save(db, tenant)
 
 
 @router.put("/{tenant_id}", response_model=TenantRead)
-def update_tenant(tenant_id: uuid.UUID, payload: TenantUpdate, db: DbSession):
-    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+def update_tenant(tenant_id: uuid.UUID, payload: TenantUpdate, db: DbSession, org: CurrentOrg):
+    tenant = db.query(Tenant).filter(
+        Tenant.id == tenant_id,
+        Tenant.organization_id == org.id,
+    ).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
 
@@ -55,8 +68,11 @@ def update_tenant(tenant_id: uuid.UUID, payload: TenantUpdate, db: DbSession):
 
 
 @router.delete("/{tenant_id}", status_code=204)
-def delete_tenant(tenant_id: uuid.UUID, db: DbSession):
-    tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+def delete_tenant(tenant_id: uuid.UUID, db: DbSession, org: CurrentOrg):
+    tenant = db.query(Tenant).filter(
+        Tenant.id == tenant_id,
+        Tenant.organization_id == org.id,
+    ).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
 

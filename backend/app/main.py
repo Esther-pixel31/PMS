@@ -1,9 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.routers import leases, invoices, water_readings, organization, tenants
-
-from app.routers import properties, units, locations
-
+from app.routers import properties, units, locations, tenants, leases, invoices, water_readings, organization
 
 app = FastAPI(title="Property Management System API", version="0.1.0")
 

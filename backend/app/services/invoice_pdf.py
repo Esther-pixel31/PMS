@@ -5,29 +5,78 @@ from reportlab.lib import colors
 from reportlab.lib.units import mm
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, Image, Flowable
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.enums import TA_RIGHT, TA_CENTER
+from reportlab.lib.enums import TA_RIGHT, TA_CENTER, TA_LEFT
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 
 from app.models.invoice import Invoice
 
-BLUE = colors.HexColor("#0b3d91")
-GREEN = colors.HexColor("#1f8a3b")
+BLUE_HEX = "#0b3d91"
+GREEN_HEX = "#1f8a3b"
+DARK_TEXT_HEX = "#222222"
+
+BLUE = colors.HexColor(BLUE_HEX)
+GREEN = colors.HexColor(GREEN_HEX)
 LIGHT_BG = colors.HexColor("#f7f9fc")
-DARK_TEXT = colors.HexColor("#222222")
+DARK_TEXT = colors.HexColor(DARK_TEXT_HEX)
 BORDER_GREY = colors.HexColor("#999999")
 
 LOGO_PATH = os.path.join(os.path.dirname(__file__), "..", "static", "logo.png")
 CURSIVE_FONT_PATH = os.path.join(os.path.dirname(__file__), "..", "static", "fonts", "DancingScript-Regular.ttf")
+ICON_FONT_PATH = os.path.join(os.path.dirname(__file__), "..", "static", "fonts", "fa-solid-900.ttf")
 
 CURSIVE_FONT_NAME = "Helvetica-Oblique"
 if os.path.exists(CURSIVE_FONT_PATH):
     pdfmetrics.registerFont(TTFont("DancingScript", CURSIVE_FONT_PATH))
     CURSIVE_FONT_NAME = "DancingScript"
 
+ICON_FONT_NAME = None
+if os.path.exists(ICON_FONT_PATH):
+    try:
+        pdfmetrics.registerFont(TTFont("FontAwesome", ICON_FONT_PATH))
+        ICON_FONT_NAME = "FontAwesome"
+    except Exception as e:
+        print(f"Could not load FontAwesome font: {e}")
+
+ICON_GLYPHS = {
+    "document": "\uf15c",
+    "person": "\uf007",
+    "water": "\uf043",
+    "phone": "\uf095",
+    "email": "\uf0e0",
+    "location": "\uf3c5",
+}
+
+
+def _icon_span(icon_key, size, color_hex):
+    """Returns inline markup for an icon glyph, or '' if no icon font is loaded."""
+    if not ICON_FONT_NAME:
+        return ""
+    glyph = ICON_GLYPHS.get(icon_key, "")
+    return f'<font face="{ICON_FONT_NAME}" size="{size}" color="{color_hex}">{glyph}</font> '
+
+
+def _section_title(text, color_hex, styles, icon="document", size=11.5, icon_size=13):
+    """One Paragraph, icon inline before the text - avoids nested-table wrap bugs."""
+    markup = _icon_span(icon, icon_size, color_hex) + \
+        f'<font face="Helvetica-Bold" size="{size}" color="{color_hex}">{text.upper()}</font>'
+    style = ParagraphStyle("SectionTitle", parent=styles["Normal"], spaceAfter=4)
+    return Paragraph(markup, style)
+
+
+def _icon_line(icon_key, text, font_size, text_color_hex, icon_color_hex=None, icon_size=None,
+               bold=False, align=TA_LEFT):
+    icon_color_hex = icon_color_hex or text_color_hex
+    icon_size = icon_size or font_size
+    weight = "Helvetica-Bold" if bold else "Helvetica"
+    markup = _icon_span(icon_key, icon_size, icon_color_hex) + \
+        f'<font face="{weight}" size="{font_size}" color="{text_color_hex}">{text}</font>'
+    style = ParagraphStyle("IconLine", alignment=align, leading=font_size + 4)
+    return Paragraph(markup, style)
+
 
 class RoundedBox(Flowable):
-    """Wraps a Table (or list of flowables) and draws a rounded-corner border/background around it."""
+    """Wraps a Table and draws a rounded-corner border around it."""
 
     def __init__(self, inner, radius=3.5 * mm, border_color=colors.black, border_width=1.2, fill_color=None):
         Flowable.__init__(self)
@@ -58,14 +107,31 @@ class RoundedBox(Flowable):
         c.restoreState()
         self.inner.drawOn(self.canv, 0, 0)
 
+class IconBadge(Flowable):
+    """A filled circle with a white icon glyph centered inside it."""
 
-def _section_title(text, color, styles):
-    style = ParagraphStyle(
-        "SectionTitle", parent=styles["Normal"], fontSize=11.5,
-        textColor=color, spaceAfter=4, fontName="Helvetica-Bold",
-    )
-    return Paragraph(text.upper(), style)
+    def __init__(self, icon_key, diameter=8 * mm, bg_color=None):
+        Flowable.__init__(self)
+        self.icon_key = icon_key
+        self.diameter = diameter
+        self.bg_color = bg_color or BLUE
+        self.width = diameter
+        self.height = diameter
 
+    def wrap(self, availWidth, availHeight):
+        return self.width, self.height
+
+    def draw(self):
+        c = self.canv
+        c.saveState()
+        c.setFillColor(self.bg_color)
+        c.circle(self.diameter / 2, self.diameter / 2, self.diameter / 2, stroke=0, fill=1)
+        if ICON_FONT_NAME:
+            c.setFillColor(colors.white)
+            c.setFont(ICON_FONT_NAME, self.diameter * 0.42)
+            glyph = ICON_GLYPHS.get(self.icon_key, "")
+            c.drawCentredString(self.diameter / 2, self.diameter * 0.30, glyph)
+        c.restoreState()
 
 def generate_invoice_pdf(invoice: Invoice) -> BytesIO:
     buffer = BytesIO()
@@ -79,40 +145,34 @@ def generate_invoice_pdf(invoice: Invoice) -> BytesIO:
     org = prop.organization
     reading = invoice.water_reading
 
-    # Usable page width, with a safety buffer so nested tables never touch the exact edge
-    PAGE_W = 180 * mm  # 210mm A4 - 15mm left - 15mm right
+    PAGE_W = 180 * mm
     SAFE_W = PAGE_W - 2 * mm
 
     elements = []
 
-    # ---- Header ----
+    # ---- Header: logo | INVOICE (truly centered - symmetric side columns) | org contact ----
     title_style = ParagraphStyle("Title", parent=styles["Heading1"], fontSize=32, textColor=BLUE,
                                   alignment=TA_CENTER, leading=36)
-    org_style = ParagraphStyle("Org", parent=styles["Normal"], fontSize=9, alignment=TA_RIGHT, leading=13,
-                                textColor=DARK_TEXT, wordWrap="CJK")
     org_name_style = ParagraphStyle("OrgName", parent=styles["Normal"], fontSize=12, alignment=TA_RIGHT,
                                      textColor=BLUE, fontName="Helvetica-Bold")
 
     if os.path.exists(LOGO_PATH):
-        logo = Image(LOGO_PATH, width=38 * mm, height=27 * mm)
+        logo = Image(LOGO_PATH, width=36 * mm, height=26 * mm)
     else:
         logo = Paragraph("", styles["Normal"])
 
-    org_contact_lines = []
-    if org.address:
-        org_contact_lines.append(org.address)
-    if org.phone:
-        org_contact_lines.append(org.phone)
-    if org.email:
-        org_contact_lines.append(org.email)
-
     org_block = [Paragraph(org.name.upper(), org_name_style), Spacer(1, 1.5 * mm)]
-    for line in org_contact_lines:
-        org_block.append(Paragraph(line, org_style))
+    if org.address:
+        org_block.append(_icon_line("location", org.address, 9, DARK_TEXT_HEX, icon_color_hex=BLUE_HEX, align=TA_RIGHT))
+    if org.phone:
+        org_block.append(_icon_line("phone", org.phone, 9, DARK_TEXT_HEX, icon_color_hex=BLUE_HEX, align=TA_RIGHT))
+    if org.email:
+        org_block.append(_icon_line("email", org.email, 9, DARK_TEXT_HEX, icon_color_hex=BLUE_HEX, align=TA_RIGHT))
 
+    # Symmetric side columns so INVOICE is genuinely centered on the page
     header_table = Table(
         [[logo, Paragraph("INVOICE", title_style), org_block]],
-        colWidths=[38 * mm, 74 * mm, 66 * mm],
+        colWidths=[45 * mm, 90 * mm, 45 * mm],
     )
     header_table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
     elements.append(header_table)
@@ -123,8 +183,8 @@ def generate_invoice_pdf(invoice: Invoice) -> BytesIO:
     elements.append(rule)
     elements.append(Spacer(1, 7 * mm))
 
-    # ---- INVOICE DETAILS (rounded) ----
-    elements.append(_section_title("Invoice Details", BLUE, styles))
+    # ---- INVOICE DETAILS ----
+    elements.append(_section_title("Invoice Details", BLUE_HEX, styles, icon="document"))
     elements.append(Spacer(1, 2 * mm))
 
     label_style = ParagraphStyle("Label", parent=styles["Normal"], fontSize=8.5, textColor=DARK_TEXT,
@@ -156,7 +216,7 @@ def generate_invoice_pdf(invoice: Invoice) -> BytesIO:
     field_value_style = ParagraphStyle("FieldValue", parent=styles["Normal"], fontSize=9.5, alignment=TA_RIGHT,
                                         textColor=DARK_TEXT)
 
-    HALF_W = (SAFE_W - 10 * mm) / 2  # two boxes + a 10mm gap between them
+    HALF_W = (SAFE_W - 10 * mm) / 2
 
     def info_box(rows, border_color, box_width):
         label_w = box_width * 0.42
@@ -191,9 +251,9 @@ def generate_invoice_pdf(invoice: Invoice) -> BytesIO:
 
     two_col = Table(
         [[
-            [_section_title("Tenant Information", GREEN, styles), Spacer(1, 2 * mm), tenant_box],
+            [_section_title("Tenant Information", GREEN_HEX, styles, icon="person"), Spacer(1, 2 * mm), tenant_box],
             "",
-            [_section_title("Utility Information", BLUE, styles), Spacer(1, 2 * mm), utility_box],
+            [_section_title("Utility Information", BLUE_HEX, styles, icon="water"), Spacer(1, 2 * mm), utility_box],
         ]],
         colWidths=[HALF_W, 10 * mm, HALF_W],
     )
@@ -201,8 +261,8 @@ def generate_invoice_pdf(invoice: Invoice) -> BytesIO:
     elements.append(two_col)
     elements.append(Spacer(1, 8 * mm))
 
-    # ---- CHARGES (rounded) ----
-    elements.append(_section_title("Charges", BLUE, styles))
+    # ---- CHARGES ----
+    elements.append(_section_title("Charges", BLUE_HEX, styles, icon="document"))
     elements.append(Spacer(1, 2 * mm))
 
     header_style = ParagraphStyle("ChHeader", parent=styles["Normal"], fontSize=9, textColor=colors.white,
@@ -268,7 +328,7 @@ def generate_invoice_pdf(invoice: Invoice) -> BytesIO:
     elements.append(RoundedBox(charges_table, border_color=BLUE))
     elements.append(Spacer(1, 8 * mm))
 
-    # ---- NOTES (left) + TOTALS (right, rounded) ----
+    # ---- NOTES (left) + TOTALS (right) ----
     note_title_style = ParagraphStyle("NoteTitle", parent=styles["Normal"], fontSize=10, fontName="Helvetica-Bold", textColor=BLUE)
     note_body_style = ParagraphStyle("NoteBody", parent=styles["Normal"], fontSize=8.5, textColor=DARK_TEXT, leading=12)
 
@@ -308,26 +368,41 @@ def generate_invoice_pdf(invoice: Invoice) -> BytesIO:
     elements.append(notes_and_totals)
     elements.append(Spacer(1, 10 * mm))
 
-    # ---- Footer ----
+    
+
+    # ---- Footer: circular icon badge + label/value text block, matching reference layout ----
     footer_rule = Table([[""]], colWidths=[PAGE_W], rowHeights=[0.75])
     footer_rule.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), BORDER_GREY)]))
     elements.append(footer_rule)
-    elements.append(Spacer(1, 4 * mm))
+    elements.append(Spacer(1, 5 * mm))
 
-    footer_label_style = ParagraphStyle("FooterLabel", parent=styles["Normal"], fontSize=8, textColor=DARK_TEXT)
+    footer_label_style = ParagraphStyle("FooterLabel", parent=styles["Normal"], fontSize=8.5, textColor=DARK_TEXT)
+    footer_value_style = ParagraphStyle("FooterValue", parent=styles["Normal"], fontSize=10, textColor=DARK_TEXT,
+                                         fontName="Helvetica-Bold")
+
+    def footer_item(icon_key, label, value):
+        text_block = [Paragraph(label, footer_label_style), Paragraph(value, footer_value_style)]
+        badge = IconBadge(icon_key, diameter=8 * mm)
+        t = Table([[badge, text_block]], colWidths=[10 * mm, None])
+        t.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ]))
+        return t
 
     footer_cells = []
     if org.phone:
-        footer_cells.append(Paragraph(f"For enquiries:<br/><b>{org.phone}</b>", footer_label_style))
+        footer_cells.append(footer_item("phone", "For enquiries, please contact us:", org.phone))
     if org.email:
-        footer_cells.append(Paragraph(f"Email:<br/><b>{org.email}</b>", footer_label_style))
+        footer_cells.append(footer_item("email", "Email:", org.email))
     if org.address:
-        footer_cells.append(Paragraph(f"Address:<br/><b>{org.address}</b>", footer_label_style))
+        footer_cells.append(footer_item("location", "Address:", org.address))
 
     if footer_cells:
         f_col_w = SAFE_W / max(len(footer_cells), 1)
         footer_table = Table([footer_cells], colWidths=[f_col_w] * len(footer_cells))
-        footer_table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
+        footer_table.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
         elements.append(footer_table)
         elements.append(Spacer(1, 6 * mm))
 
