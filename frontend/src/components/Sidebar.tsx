@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
@@ -13,22 +14,75 @@ import {
   BarChart3,
   Droplet,
   MapPin,
+  ChevronDown,
 } from "lucide-react";
 
-const NAV_ITEMS = [
+interface NavItem {
+  label: string;
+  href?: string;
+  icon: typeof LayoutDashboard;
+  children?: { label: string; href: string }[];
+}
+
+const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Property", href: "/properties", icon: Building2 },
+  {
+    label: "Property",
+    icon: Building2,
+    children: [
+      { label: "New Property", href: "/properties/new" },
+      { label: "View Properties", href: "/properties" },
+    ],
+  },
   { label: "Organisation", href: "/organisation", icon: Users2 },
-  { label: "Units", href: "/units", icon: Grid3x3 },
-  { label: "Tenants", href: "/tenants", icon: User },
-  { label: "Lease", href: "/leases", icon: FileText },
+  {
+    label: "Units",
+    icon: Grid3x3,
+    children: [
+      { label: "New Unit", href: "/units/new" },
+      { label: "View Units", href: "/units" },
+    ],
+  },
+  {
+    label: "Tenants",
+    icon: User,
+    children: [
+      { label: "New Tenant", href: "/tenants/new" },
+      { label: "View Tenants", href: "/tenants" },
+    ],
+  },
+  {
+    label: "Lease",
+    icon: FileText,
+    children: [
+      { label: "New Lease", href: "/leases/new" },
+      { label: "View Leases", href: "/leases" },
+    ],
+  },
   { label: "Reports", href: "/reports", icon: BarChart3 },
-  { label: "Water Readings", href: "/water-readings", icon: Droplet },
-  { label: "Location", href: "/locations", icon: MapPin },
+  {
+    label: "Water Readings",
+    icon: Droplet,
+    children: [
+      { label: "New Reading", href: "/water-readings/new" },
+      { label: "View Readings", href: "/water-readings" },
+    ],
+  },
+  {
+    label: "Location",
+    icon: MapPin,
+    children: [
+      { label: "New Location", href: "/locations/new" },
+      { label: "View Locations", href: "/locations" },
+    ],
+  },
 ];
 
 export default function Sidebar() {
   const pathname = usePathname();
+  const [openLabel, setOpenLabel] = useState<string | null>(
+    NAV_ITEMS.find((item) => item.children?.some((c) => pathname?.startsWith(c.href)))?.label ?? null
+  );
 
   return (
     <aside className="fixed left-0 top-0 h-screen w-64 bg-gradient-to-b from-[#0b2e6b] to-[#0d3a8a] flex flex-col z-40">
@@ -43,21 +97,73 @@ export default function Sidebar() {
 
       {/* Nav */}
       <nav className="flex-1 px-4 space-y-1 overflow-y-auto">
-        {NAV_ITEMS.map(({ label, href, icon: Icon }) => {
-          const active = pathname === href || pathname?.startsWith(href + "/");
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+
+          // Simple link (no sub-items)
+          if (!item.children) {
+            const active = pathname === item.href;
+            return (
+              <Link
+                key={item.label}
+                href={item.href!}
+                className={`flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  active
+                    ? "bg-blue-500/90 text-white shadow-sm"
+                    : "text-blue-100/80 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                <Icon size={18} strokeWidth={2} />
+                <span>{item.label}</span>
+              </Link>
+            );
+          }
+
+          // Expandable item with sub-items
+          const isOpen = openLabel === item.label;
+          const hasActiveChild = item.children.some((c) => pathname?.startsWith(c.href));
+
           return (
-            <Link
-              key={href}
-              href={href}
-              className={`flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                active
-                  ? "bg-blue-500/90 text-white shadow-sm"
-                  : "text-blue-100/80 hover:bg-white/5 hover:text-white"
-              }`}
-            >
-              <Icon size={18} strokeWidth={2} />
-              <span>{label}</span>
-            </Link>
+            <div key={item.label}>
+              <button
+                onClick={() => setOpenLabel(isOpen ? null : item.label)}
+                className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  hasActiveChild
+                    ? "bg-blue-500/20 text-white"
+                    : "text-blue-100/80 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <Icon size={18} strokeWidth={2} />
+                  <span>{item.label}</span>
+                </span>
+                <ChevronDown
+                  size={15}
+                  className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {isOpen && (
+                <div className="mt-1 ml-9 space-y-0.5">
+                  {item.children.map((child) => {
+                    const childActive = pathname === child.href;
+                    return (
+                      <Link
+                        key={child.href}
+                        href={child.href}
+                        className={`block px-4 py-2 rounded-lg text-sm transition-colors ${
+                          childActive
+                            ? "bg-blue-500/90 text-white font-medium"
+                            : "text-blue-100/70 hover:bg-white/5 hover:text-white"
+                        }`}
+                      >
+                        {child.label}
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           );
         })}
       </nav>

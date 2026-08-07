@@ -1,36 +1,30 @@
 "use client";
 
-import { Menu, Search, Bell, ChevronDown, User as UserIcon } from "lucide-react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { Search, Bell, ChevronDown, User as UserIcon } from "lucide-react";
+import { clearToken, getUserName } from "@/lib/auth";
 
 interface TopBarProps {
-  title: string;
-  subtitle?: string;
   notificationCount?: number;
-  userName?: string;
 }
 
-export default function TopBar({
-  title,
-  subtitle,
-  notificationCount = 0,
-  userName = "Admin",
-}: TopBarProps) {
-  return (
-    <header className="h-20 flex items-center justify-between px-8 bg-white border-b border-gray-100">
-      <div className="flex items-center gap-4">
-        <button className="text-gray-500 hover:text-gray-700 md:hidden">
-          <Menu size={22} />
-        </button>
-        <div>
-          <h1 className="text-xl font-bold text-gray-900">{title}</h1>
-          {subtitle && (
-            <p className="text-sm text-gray-500 mt-0.5">
-              {subtitle} <span className="text-blue-600 font-medium">{userName}!</span>
-            </p>
-          )}
-        </div>
-      </div>
+export default function TopBar({ notificationCount = 0 }: TopBarProps) {
+  const router = useRouter();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [userName, setUserNameState] = useState("Admin");
 
+  useEffect(() => {
+    setUserNameState(getUserName());
+  }, []);
+
+  function handleLogout() {
+    clearToken();
+    router.push("/login");
+  }
+
+  return (
+    <header className="h-20 flex items-center justify-end px-8 bg-white border-b border-gray-100">
       <div className="flex items-center gap-5">
         <div className="hidden md:flex items-center gap-2 bg-gray-50 rounded-lg px-4 py-2.5 w-72 border border-gray-100">
           <Search size={16} className="text-gray-400" />
@@ -50,13 +44,25 @@ export default function TopBar({
           )}
         </button>
 
-        <button className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-full bg-blue-100 flex items-center justify-center">
-            <UserIcon size={18} className="text-blue-600" />
-          </div>
-          <span className="text-sm font-medium text-gray-700">{userName}</span>
-          <ChevronDown size={16} className="text-gray-400" />
-        </button>
+        <div className="relative">
+          <button onClick={() => setMenuOpen((o) => !o)} className="flex items-center gap-2">
+            <div className="w-9 h-9 rounded-full bg-blue-100 flex items-center justify-center">
+              <UserIcon size={18} className="text-blue-600" />
+            </div>
+            <span className="text-sm font-medium text-gray-700">{userName}</span>
+            <ChevronDown size={16} className="text-gray-400" />
+          </button>
+          {menuOpen && (
+            <div className="absolute right-0 mt-2 w-40 bg-white border border-gray-100 rounded-lg shadow-lg py-1 z-50">
+              <button
+                onClick={handleLogout}
+                className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+              >
+                Log Out
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );
