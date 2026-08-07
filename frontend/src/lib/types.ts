@@ -54,3 +54,40 @@ export interface Property {
 export interface PropertyWithLocation extends Property {
   location_name?: string;
 }
+
+export interface Organization {
+  id: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  logo_url: string | null;
+}
+
+export type UnitStatus = "vacant" | "occupied" | "under_maintenance";
+
+export interface Unit {
+  id: string;
+  house_number: string;
+  rent: number;
+  garbage_fee: number;
+  status: UnitStatus;
+  property_id: string;
+}
+
+export interface UnitDetailed extends Unit {
+  property_name: string;
+}
+
+export interface Tenant {
+  id: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  id_number: string | null;
+  profession: string | null;
+}
+
+export interface TenantWithLease extends Tenant {
+  lease_id: string;
+}
