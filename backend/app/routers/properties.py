@@ -5,9 +5,16 @@ from app.core.database import DbSession, save
 from app.core.current_org import CurrentOrg
 from app.models.property import Property
 from app.models.unit import Unit
+from app.models.lease import Lease, LeaseStatus
+from app.models.tenant import Tenant
 from app.schemas.property import PropertyCreate, PropertyUpdate, PropertyRead
+from app.schemas.tenant import TenantRead
 
 router = APIRouter(prefix="/properties", tags=["properties"])
+
+
+class TenantWithLease(TenantRead):
+    lease_id: uuid.UUID
 
 
 @router.get("/", response_model=list[PropertyRead])
@@ -24,6 +31,31 @@ def get_property(property_id: uuid.UUID, db: DbSession, org: CurrentOrg):
     if not prop:
         raise HTTPException(status_code=404, detail="Property not found")
     return prop
+
+
+@router.get("/{property_id}/tenants", response_model=list[TenantWithLease])
+def list_tenants_for_property(property_id: uuid.UUID, db: DbSession, org: CurrentOrg):
+    """Powers the property -> tenant dropdown. Includes each tenant's active lease_id,
+    since that's what billing-preview and invoice creation actually need."""
+    prop = db.query(Property).filter(
+        Property.id == property_id,
+        Property.organization_id == org.id,
+    ).first()
+    if not prop:
+        raise HTTPException(status_code=404, detail="Property not found")
+
+    rows = (
+        db.query(Tenant, Lease.id.label("lease_id"))
+        .join(Lease, Lease.tenant_id == Tenant.id)
+        .join(Unit, Lease.unit_id == Unit.id)
+        .filter(Unit.property_id == property_id, Lease.status == LeaseStatus.active)
+        .all()
+    )
+
+    return [
+        TenantWithLease(**TenantRead.model_validate(tenant).model_dump(), lease_id=lease_id)
+        for tenant, lease_id in rows
+    ]
 
 
 @router.post("/", response_model=PropertyRead, status_code=201)

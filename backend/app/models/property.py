@@ -14,7 +14,6 @@ class Property(Base, UUIDPkMixin, TimestampMixin, OrgScopedMixin):
     name = Column(String, nullable=False)
     number_of_rooms = Column(Integer, nullable=False)
     num_of_bedrooms = Column(Integer, nullable=False)
-    garbage_fee = Column(Numeric(12, 2), nullable=False)
 
     organization = relationship("Organization", back_populates="properties")
     location = relationship("Location", back_populates="properties")

@@ -45,6 +45,13 @@ ICON_GLYPHS = {
     "phone": "\uf095",
     "email": "\uf0e0",
     "location": "\uf3c5",
+    "users": "\uf0c0",       # tenant summary icon
+    "building": "\uf1ad",    # property icon
+    "house": "\uf015",       # house no. icon / footer badge
+    "calendar": "\uf133",    # period icon
+    "invoice_dollar": "\uf571",  # total invoiced icon
+    "cash_hand": "\uf0d6",       # total collected icon (money-bill as fallback)
+    "wallet": "\uf555",          # outstanding balance icon
 }
 
 
