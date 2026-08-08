@@ -1,5 +1,6 @@
 import uuid
 from fastapi import APIRouter, HTTPException, Query
+from datetime import date as date_type
 
 from app.core.database import DbSession, save
 from app.core.current_org import CurrentOrg
@@ -108,3 +109,48 @@ def delete_lease(lease_id: uuid.UUID, db: DbSession, org: CurrentOrg):
 
     db.delete(lease)
     db.commit()
+
+@router.post("/relocate", response_model=LeaseRead)
+def relocate_tenant(
+    db: DbSession, org: CurrentOrg,
+    tenant_id: uuid.UUID, new_unit_id: uuid.UUID, move_date: date_type,
+):
+    """Ends a tenant's current active lease and creates a new one on a different
+    unit, in a single transaction - the actual 'move' action."""
+    current_lease = (
+        db.query(Lease)
+        .join(Unit, Lease.unit_id == Unit.id)
+        .join(Property, Unit.property_id == Property.id)
+        .filter(Lease.tenant_id == tenant_id, Lease.status == LeaseStatus.active, Property.organization_id == org.id)
+        .first()
+    )
+    if not current_lease:
+        raise HTTPException(status_code=404, detail="This tenant has no active lease to relocate from")
+
+    new_unit = db.query(Unit).join(Property).filter(
+        Unit.id == new_unit_id, Property.organization_id == org.id
+    ).first()
+    if not new_unit:
+        raise HTTPException(status_code=404, detail="New unit not found")
+    if new_unit.status == UnitStatus.occupied:
+        raise HTTPException(status_code=409, detail="That unit is already occupied")
+
+    # End the current lease
+    old_unit = current_lease.unit
+    current_lease.end_date = move_date
+    current_lease.status = LeaseStatus.ended
+    old_unit.status = UnitStatus.vacant
+
+    # Create the new lease
+    new_lease = Lease(
+        unit_id=new_unit_id,
+        tenant_id=tenant_id,
+        start_date=move_date,
+        status=LeaseStatus.active,
+    )
+    db.add(new_lease)
+    new_unit.status = UnitStatus.occupied
+
+    db.commit()
+    db.refresh(new_lease)
+    return new_lease

@@ -30,7 +30,7 @@ class Invoice(Base, UUIDPkMixin, TimestampMixin):
     water_amount = Column(Numeric(12, 2), nullable=False, default=0)
     other_charges = Column(Numeric(12, 2), nullable=False, default=0)
     carried_balance = Column(Numeric(12, 2), nullable=False, default=0)  # credit (-) or debt (+) rolled from last invoice
-    amount_paid = Column(Numeric(12, 2), nullable=False, default=0)
+    amount_paid = Column(Numeric(12, 2), nullable=False, default=0)  # updated by Payments later
     
   # updated by Payments later
 
@@ -42,7 +42,7 @@ class Invoice(Base, UUIDPkMixin, TimestampMixin):
 
     @property
     def total_amount(self):
-        return (
+        return float(
             self.rent_amount
             + self.garbage_amount
             + self.water_amount
@@ -53,4 +53,4 @@ class Invoice(Base, UUIDPkMixin, TimestampMixin):
     @property
     def balance(self):
         """Positive = still owed. Negative = tenant overpaid (credit for next invoice)."""
-        return self.total_amount - self.amount_paid
+        return self.total_amount - float(self.amount_paid)

@@ -15,6 +15,7 @@ import {
   Droplet,
   MapPin,
   ChevronDown,
+  DoorOpen,
 } from "lucide-react";
 
 interface NavItem {
@@ -26,6 +27,7 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Organisation", href: "/organisation", icon: Users2 },
   {
     label: "Property",
     icon: Building2,
@@ -34,7 +36,6 @@ const NAV_ITEMS: NavItem[] = [
       { label: "View Properties", href: "/properties" },
     ],
   },
-  { label: "Organisation", href: "/organisation", icon: Users2 },
   {
     label: "Units",
     icon: Grid3x3,
@@ -52,15 +53,6 @@ const NAV_ITEMS: NavItem[] = [
     ],
   },
   {
-    label: "Lease",
-    icon: FileText,
-    children: [
-      { label: "New Lease", href: "/leases/new" },
-      { label: "View Leases", href: "/leases" },
-    ],
-  },
-  { label: "Reports", href: "/reports", icon: BarChart3 },
-  {
     label: "Water Readings",
     icon: Droplet,
     children: [
@@ -68,6 +60,40 @@ const NAV_ITEMS: NavItem[] = [
       { label: "View Readings", href: "/water-readings" },
     ],
   },
+  {
+  label: "Lease",
+  icon: FileText,
+  children: [
+    { label: "Relocate Tenant", href: "/leases/new" },
+    { label: "View Leases", href: "/leases" },
+    ],
+  },
+  {
+  label: "Invoices",
+  icon: FileText,
+  children: [
+    { label: "New Invoice", href: "/invoices/new" },
+    { label: "Generate Invoices", href: "/invoices/generate" },
+    { label: "View Invoices", href: "/invoices" },
+    ],
+  },
+  {
+    label: "Payments",
+    icon: DoorOpen,
+    children: [
+      { label: "Record Payment", href: "/payments/new" },
+      { label: "View Payments", href: "/payments" },
+    ],
+  },
+  {
+  label: "Reports",
+  icon: BarChart3,
+  children: [
+    { label: "Generate Report", href: "/reports/new" },
+    { label: "View Reports", href: "/reports" },
+  ],
+  },
+  
   {
     label: "Location",
     icon: MapPin,

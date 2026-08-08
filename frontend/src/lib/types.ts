@@ -91,3 +91,84 @@ export interface Tenant {
 export interface TenantWithLease extends Tenant {
   lease_id: string;
 }
+
+export type LeaseStatus = "active" | "ended" | "terminated";
+
+export interface Lease {
+  id: string;
+  unit_id: string;
+  tenant_id: string;
+  start_date: string;
+  end_date: string | null;
+  deposit_amount: number | null;
+  status: LeaseStatus;
+}
+
+export interface WaterReading {
+  id: string;
+  unit_id: string;
+  reading_date: string;
+  previous_reading: number;
+  current_reading: number;
+  rate_per_unit: number;
+  consumption: number;
+  amount: number;
+}
+
+export type InvoiceStatus = "unpaid" | "partially_paid" | "paid" | "overdue";
+
+export interface Invoice {
+  id: string;
+  lease_id: string;
+  invoice_number: string;
+  billing_period_start: string;
+  billing_period_end: string;
+  due_date: string;
+  rent_amount: number;
+  garbage_amount: number;
+  water_amount: number;
+  other_charges: number;
+  carried_balance: number;
+  amount_paid: number;
+  status: InvoiceStatus;
+  total_amount: number;
+  balance: number;
+}
+
+export type PaymentMethod = "cash" | "card" | "mpesa" | "bank_transfer";
+
+export interface Payment {
+  id: string;
+  invoice_id: string;
+  lease_id: string;
+  amount: number;
+  payment_date: string;
+  method: PaymentMethod;
+  reference: string | null;
+}
+
+export interface InvoiceForPaymentDropdown {
+  id: string;
+  invoice_number: string;
+  tenant_name: string;
+  house_number: string;
+  total_amount: number;
+  amount_paid: number;
+  balance: number;
+}
+
+export interface BillingPreview {
+  lease_id: string;
+  unit_id: string;
+  house_number: string;
+  property_name: string;
+  rent_amount: number;
+  garbage_amount: number;
+  water_reading_id: string | null;
+  water_amount: number;
+  water_previous_reading: number | null;
+  water_current_reading: number | null;
+  water_units_consumed: number | null;
+  carried_balance: number;
+  total_amount: number;
+}

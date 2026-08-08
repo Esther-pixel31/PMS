@@ -8,6 +8,8 @@ Safe to re-run - checks for existing data before creating anything new.
 """
 
 from datetime import date
+from app.models.user import User, UserRole
+from app.core.security import hash_password
 
 from app.core.database import SessionLocal
 from app.models.organization import Organization
@@ -38,6 +40,24 @@ def seed():
             print(f"Created organization: {org.name}")
         else:
             print(f"Organization already exists: {org.name} - skipping")
+         # ---- User (login) ----
+        user = db.query(User).filter(
+            User.organization_id == org.id,
+            User.email == "esther@nyumbani.com",
+        ).first()
+        if not user:
+            user = User(
+                organization_id=org.id,
+                email="esther@nyumbani.com",
+                hashed_password=hash_password("password123"),
+                full_name="Esther Mutua",
+                role=UserRole.admin,
+            )
+            db.add(user)
+            db.flush()
+            print(f"Created user: {user.email} (password: password123)")
+        else:
+            print(f"User already exists: {user.email} - skipping")
 
         # ---- Location ----
         location = db.query(Location).filter(
@@ -203,7 +223,7 @@ def seed():
         print(f"  Lease: active since {lease.start_date}")
         print(f"  Water Reading: {reading.previous_reading} -> {reading.current_reading} @ {reading.rate_per_unit}/unit")
         print(f"  Invoice: {invoice.invoice_number} - total {invoice.total_amount}, paid {invoice.amount_paid}, balance {invoice.balance}")
-
+        print(f"  Login: {user.email} / password123")
     finally:
         db.close()
 

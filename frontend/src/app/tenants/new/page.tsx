@@ -273,6 +273,11 @@ export default function NewTenantPage() {
                 Only vacant house numbers show up here. Once you admit this tenant, that unit
                 automatically becomes occupied.
               </p>
+              <p className="text-sm text-gray-500 mt-2">
+                Onboarding a tenant who moved in a while ago? An approximate move-in date is fine
+                — it&apos;s just for record-keeping and doesn&apos;t affect rent, garbage, or
+                water charges.
+              </p>
             </div>
           </div>
         </div>

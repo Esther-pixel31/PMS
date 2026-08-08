@@ -1,4 +1,6 @@
 import uuid
+import zipfile
+from io import BytesIO
 from datetime import date as date_type
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
@@ -7,11 +9,18 @@ from sqlalchemy import extract
 from app.core.database import DbSession, save
 from app.core.current_org import CurrentOrg
 from app.models.invoice import Invoice
-from app.models.lease import Lease
+from app.models.lease import Lease, LeaseStatus
 from app.models.unit import Unit
 from app.models.property import Property
 from app.models.water_reading import WaterReading
-from app.schemas.invoice import InvoiceCreate, InvoiceUpdate, InvoiceRead
+from app.schemas.invoice import (
+    InvoiceCreate, InvoiceUpdate, InvoiceRead,
+    BulkInvoiceGenerate, BulkInvoiceResult,
+
+)
+
+#vfrom app.services.email_service import send_invoice_email # disabled for now 
+from app.schemas.invoice import BulkEmailResult
 from app.services.invoice_pdf import generate_invoice_pdf
 
 router = APIRouter(prefix="/invoices", tags=["invoices"])
@@ -35,6 +44,85 @@ def generate_invoice_number(db):
     return f"INV{today_str}{sequence}"
 
 
+def _create_invoice_for_lease(
+    lease: Lease,
+    billing_period_start,
+    billing_period_end,
+    due_date,
+    db: DbSession,
+    other_charges: float = 0,
+    water_reading_id: uuid.UUID | None = None,
+) -> Invoice | None:
+    """
+    Shared invoice-creation logic, used by both the single-invoice endpoint and
+    the bulk generator - same rent/garbage/water derivation, same duplicate-month
+    check, same carried_balance rollover either way. Returns None (not an error)
+    if this lease already has an invoice for this billing month.
+    """
+    duplicate = (
+        db.query(Invoice)
+        .filter(
+            Invoice.lease_id == lease.id,
+            extract("month", Invoice.billing_period_start) == billing_period_start.month,
+            extract("year", Invoice.billing_period_start) == billing_period_start.year,
+        )
+        .first()
+    )
+    if duplicate:
+        return None
+
+    rent_amount = float(lease.unit.rent)
+    garbage_amount = float(lease.unit.garbage_fee)
+
+    water_amount = 0
+    resolved_water_reading_id = water_reading_id
+    if water_reading_id:
+        reading = db.query(WaterReading).filter(WaterReading.id == water_reading_id).first()
+        if reading and reading.unit_id == lease.unit_id:
+            water_amount = float(reading.amount)
+    else:
+        # Bulk mode (no specific reading passed in): auto-pick the latest
+        # reading for this unit that hasn't already been billed on another invoice
+        used_reading_ids = {
+            row[0] for row in db.query(Invoice.water_reading_id)
+            .filter(Invoice.lease_id == lease.id, Invoice.water_reading_id.isnot(None))
+            .all()
+        }
+        latest_reading = (
+            db.query(WaterReading)
+            .filter(WaterReading.unit_id == lease.unit_id)
+            .order_by(WaterReading.reading_date.desc())
+            .first()
+        )
+        if latest_reading and latest_reading.id not in used_reading_ids:
+            water_amount = float(latest_reading.amount)
+            resolved_water_reading_id = latest_reading.id
+
+    last_invoice = (
+        db.query(Invoice)
+        .filter(Invoice.lease_id == lease.id)
+        .order_by(Invoice.billing_period_start.desc())
+        .first()
+    )
+    carried_balance = last_invoice.balance if last_invoice else 0
+
+    invoice = Invoice(
+        lease_id=lease.id,
+        invoice_number=generate_invoice_number(db),
+        billing_period_start=billing_period_start,
+        billing_period_end=billing_period_end,
+        due_date=due_date,
+        rent_amount=rent_amount,
+        garbage_amount=garbage_amount,
+        water_amount=water_amount,
+        other_charges=other_charges,
+        water_reading_id=resolved_water_reading_id,
+        carried_balance=carried_balance,
+    )
+    db.add(invoice)
+    return invoice
+
+
 @router.get("/", response_model=list[InvoiceRead])
 def list_invoices(db: DbSession, org: CurrentOrg, lease_id: uuid.UUID | None = Query(default=None)):
     query = _org_scoped_invoice_query(db, org.id)
@@ -42,6 +130,129 @@ def list_invoices(db: DbSession, org: CurrentOrg, lease_id: uuid.UUID | None = Q
         query = query.filter(Invoice.lease_id == lease_id)
     return query.order_by(Invoice.billing_period_start.desc()).all()
 
+@router.get("/bulk-pdf")
+def download_bulk_pdf(
+    db: DbSession, org: CurrentOrg,
+    billing_period_start: date_type = Query(...),
+    billing_period_end: date_type = Query(...),
+    property_id: uuid.UUID | None = Query(default=None),
+):
+    """Downloads a ZIP of every invoice's PDF for the given billing period,
+    optionally scoped to a single property."""
+    query = _org_scoped_invoice_query(db, org.id).filter(
+        Invoice.billing_period_start >= billing_period_start,
+        Invoice.billing_period_start <= billing_period_end,
+    )
+    if property_id:
+        query = query.filter(Unit.property_id == property_id)
+
+    invoices = query.all()
+
+    if not invoices:
+        raise HTTPException(status_code=404, detail="No invoices found for that period")
+
+    zip_buffer = BytesIO()
+    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
+        for invoice in invoices:
+            pdf_buffer = generate_invoice_pdf(invoice)
+            tenant_name = invoice.lease.tenant.full_name.replace(" ", "_")
+            filename = f"{invoice.invoice_number}_{tenant_name}.pdf"
+            zip_file.writestr(filename, pdf_buffer.getvalue())
+
+    zip_buffer.seek(0)
+    zip_filename = f"invoices_{billing_period_start}_to_{billing_period_end}.zip"
+
+    return StreamingResponse(
+        zip_buffer,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{zip_filename}"'},
+    )
+
+@router.post("/generate-monthly", response_model=BulkInvoiceResult)
+def generate_monthly_invoices(payload: BulkInvoiceGenerate, db: DbSession, org: CurrentOrg):
+    """One invoice per active lease - scoped to a single property if given,
+    otherwise every active lease across the organization."""
+    query = (
+        db.query(Lease)
+        .join(Unit, Lease.unit_id == Unit.id)
+        .join(Property, Unit.property_id == Property.id)
+        .filter(Lease.status == LeaseStatus.active, Property.organization_id == org.id)
+    )
+    if payload.property_id:
+        query = query.filter(Unit.property_id == payload.property_id)
+
+    active_leases = query.all()
+
+    created_numbers = []
+    skipped_count = 0
+
+    for lease in active_leases:
+        invoice = _create_invoice_for_lease(
+            lease=lease,
+            billing_period_start=payload.billing_period_start,
+            billing_period_end=payload.billing_period_end,
+            due_date=payload.due_date,
+            db=db,
+        )
+        if invoice is None:
+            skipped_count += 1
+        else:
+            db.flush()
+            created_numbers.append(invoice.invoice_number)
+
+    db.commit()
+
+    return BulkInvoiceResult(
+        created_count=len(created_numbers),
+        skipped_count=skipped_count,
+        created_invoice_numbers=created_numbers,
+    )
+# ---- Email delivery - disabled for now, revisit in a future update ----
+@router.post("/send-emails", response_model=BulkEmailResult)
+def send_invoice_emails(
+    db: DbSession, org: CurrentOrg,
+    billing_period_start: date_type = Query(...),
+    billing_period_end: date_type = Query(...),
+):
+    """Emails each tenant their invoice PDF - skips tenants with no email on file,
+    doesn't fail the whole batch if one tenant's send fails."""
+    invoices = (
+        _org_scoped_invoice_query(db, org.id)
+        .filter(
+            Invoice.billing_period_start >= billing_period_start,
+            Invoice.billing_period_start <= billing_period_end,
+        )
+        .all()
+    )
+
+    sent_count = 0
+    skipped_no_email = []
+    failed = []
+
+    for invoice in invoices:
+        tenant = invoice.lease.tenant
+        if not tenant.email:
+            skipped_no_email.append(tenant.full_name)
+            continue
+
+        try:
+            pdf_buffer = generate_invoice_pdf(invoice)
+            send_invoice_email(
+                to_email=tenant.email,
+                tenant_name=tenant.full_name,
+                invoice_number=invoice.invoice_number,
+                org_name=org.name,
+                pdf_bytes=pdf_buffer.getvalue(),
+            )
+            sent_count += 1
+        except Exception as e:
+            failed.append(f"{tenant.full_name}: {str(e)}")
+
+    return BulkEmailResult(
+        sent_count=sent_count,
+        skipped_no_email=skipped_no_email,
+        failed=failed,
+    )
 
 @router.get("/{invoice_id}", response_model=InvoiceRead)
 def get_invoice(invoice_id: uuid.UUID, db: DbSession, org: CurrentOrg):
@@ -63,54 +274,24 @@ def create_invoice(payload: InvoiceCreate, db: DbSession, org: CurrentOrg):
     if not lease:
         raise HTTPException(status_code=404, detail="Lease not found")
 
-    duplicate = (
-        db.query(Invoice)
-        .filter(
-            Invoice.lease_id == payload.lease_id,
-            extract("month", Invoice.billing_period_start) == payload.billing_period_start.month,
-            extract("year", Invoice.billing_period_start) == payload.billing_period_start.year,
-        )
-        .first()
-    )
-    if duplicate:
-        raise HTTPException(status_code=409, detail="This lease already has an invoice for that month")
-
-    # Rent and garbage ALWAYS come from the unit - never entered manually
-    rent_amount = float(lease.unit.rent)
-    garbage_amount = float(lease.unit.garbage_fee)
-
-    # Water ALWAYS comes from a linked water reading - never entered manually
-    water_amount = 0
-    if payload.water_reading_id:
-        reading = db.query(WaterReading).filter(WaterReading.id == payload.water_reading_id).first()
-        if not reading:
-            raise HTTPException(status_code=404, detail="Water reading not found")
-        if reading.unit_id != lease.unit_id:
-            raise HTTPException(status_code=400, detail="That water reading doesn't belong to this lease's unit")
-        water_amount = float(reading.amount)
-
-    last_invoice = (
-        db.query(Invoice)
-        .filter(Invoice.lease_id == payload.lease_id)
-        .order_by(Invoice.billing_period_start.desc())
-        .first()
-    )
-    carried_balance = last_invoice.balance if last_invoice else 0
-
-    invoice = Invoice(
-        lease_id=payload.lease_id,
-        invoice_number=generate_invoice_number(db),
+    invoice = _create_invoice_for_lease(
+        lease=lease,
         billing_period_start=payload.billing_period_start,
         billing_period_end=payload.billing_period_end,
         due_date=payload.due_date,
-        rent_amount=rent_amount,
-        garbage_amount=garbage_amount,
-        water_amount=water_amount,
+        db=db,
         other_charges=payload.other_charges,
         water_reading_id=payload.water_reading_id,
-        carried_balance=carried_balance,
     )
-    return save(db, invoice)
+    if invoice is None:
+        raise HTTPException(status_code=409, detail="This lease already has an invoice for that month")
+
+    db.commit()
+    db.refresh(invoice)
+    return invoice
+
+
+
 
 
 @router.put("/{invoice_id}", response_model=InvoiceRead)
@@ -152,3 +333,5 @@ def download_invoice_pdf(invoice_id: uuid.UUID, db: DbSession, org: CurrentOrg):
         media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+

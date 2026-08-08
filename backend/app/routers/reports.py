@@ -1,8 +1,10 @@
 import uuid
+from io import BytesIO
 from collections import defaultdict
 from datetime import date
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse
 
 from app.core.database import DbSession
 from app.core.current_org import CurrentOrg
@@ -13,6 +15,9 @@ from app.models.tenant import Tenant
 from app.models.invoice import Invoice
 from app.schemas.report import PropertyReport, MonthlyBreakdown, TenantReport, TenantInvoiceLine
 from app.services.report_pdf import generate_property_report_pdf, generate_tenant_report_pdf
+from app.models.generated_report import GeneratedReport, ReportType
+from app.schemas.generated_report import GeneratedReportRead
+from app.core.report_storage import save_report_pdf, delete_report_pdf
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -157,9 +162,23 @@ def download_property_report_pdf(
 ):
     report, prop = _build_property_report(property_id, db, org, start_date, end_date)
     pdf_buffer = generate_property_report_pdf(report, org)
+    pdf_bytes = pdf_buffer.getvalue()
+
+    file_path = save_report_pdf(pdf_bytes)
+    db.add(GeneratedReport(
+        organization_id=org.id,
+        report_type=ReportType.property,
+        subject_id=property_id,
+        subject_name=prop.name,
+        period_start=start_date,
+        period_end=end_date,
+        file_path=file_path,
+    ))
+    db.commit()
+
     filename = f"report_{prop.name.replace(' ', '_')}_{start_date}_to_{end_date}.pdf"
     return StreamingResponse(
-        pdf_buffer, media_type="application/pdf",
+        BytesIO(pdf_bytes), media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
@@ -179,8 +198,58 @@ def download_tenant_report_pdf(
 ):
     report, tenant = _build_tenant_report(tenant_id, db, org, start_date, end_date)
     pdf_buffer = generate_tenant_report_pdf(report, org)
+    pdf_bytes = pdf_buffer.getvalue()
+
+    file_path = save_report_pdf(pdf_bytes)
+    db.add(GeneratedReport(
+        organization_id=org.id,
+        report_type=ReportType.tenant,
+        subject_id=tenant_id,
+        subject_name=tenant.full_name,
+        period_start=start_date,
+        period_end=end_date,
+        file_path=file_path,
+    ))
+    db.commit()
+
     filename = f"report_{tenant.full_name.replace(' ', '_')}_{start_date}_to_{end_date}.pdf"
     return StreamingResponse(
-        pdf_buffer, media_type="application/pdf",
+        BytesIO(pdf_bytes), media_type="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+@router.get("/history", response_model=list[GeneratedReportRead])
+def list_report_history(db: DbSession, org: CurrentOrg):
+    return (
+        db.query(GeneratedReport)
+        .filter(GeneratedReport.organization_id == org.id)
+        .order_by(GeneratedReport.created_at.desc())
+        .all()
+    )
+
+
+@router.get("/history/{report_id}/download")
+def download_saved_report(report_id: uuid.UUID, db: DbSession, org: CurrentOrg):
+    record = db.query(GeneratedReport).filter(
+        GeneratedReport.id == report_id,
+        GeneratedReport.organization_id == org.id,
+    ).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="Report not found")
+
+    filename = f"report_{record.subject_name.replace(' ', '_')}_{record.period_start}_to_{record.period_end}.pdf"
+    return FileResponse(record.file_path, media_type="application/pdf", filename=filename)
+
+
+@router.delete("/history/{report_id}", status_code=204)
+def delete_report_history(report_id: uuid.UUID, db: DbSession, org: CurrentOrg):
+    record = db.query(GeneratedReport).filter(
+        GeneratedReport.id == report_id,
+        GeneratedReport.organization_id == org.id,
+    ).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="Report not found")
+
+    delete_report_pdf(record.file_path)
+    db.delete(record)
+    db.commit()

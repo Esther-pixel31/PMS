@@ -1,0 +1,45 @@
+import uuid
+from fastapi import APIRouter, HTTPException, Depends
+
+from app.core.database import DbSession, save
+from app.core.current_org import CurrentOrg
+from app.core.current_user import require_role
+from app.core.security import hash_password
+from app.models.user import User, UserRole
+from app.schemas.auth import UserRead
+
+router = APIRouter(prefix="/users", tags=["users"])
+
+
+@router.get("/", response_model=list[UserRead])
+def list_users(db: DbSession, org: CurrentOrg):
+    return db.query(User).filter(User.organization_id == org.id).all()
+
+
+@router.post("/", response_model=UserRead, status_code=201, dependencies=[Depends(require_role(UserRole.admin))])
+def create_user(
+    db: DbSession, org: CurrentOrg,
+    email: str, password: str, full_name: str, role: UserRole = UserRole.staff,
+):
+    """Admin-only: invite a new team member into their organization."""
+    existing = db.query(User).filter(User.email == email).first()
+    if existing:
+        raise HTTPException(status_code=409, detail="An account with this email already exists")
+
+    user = User(
+        organization_id=org.id,
+        email=email,
+        hashed_password=hash_password(password),
+        full_name=full_name,
+        role=role,
+    )
+    return save(db, user)
+
+
+@router.delete("/{user_id}", status_code=204, dependencies=[Depends(require_role(UserRole.admin))])
+def delete_user(user_id: uuid.UUID, db: DbSession, org: CurrentOrg):
+    user = db.query(User).filter(User.id == user_id, User.organization_id == org.id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    db.delete(user)
+    db.commit()

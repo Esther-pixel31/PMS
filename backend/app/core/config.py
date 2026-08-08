@@ -7,6 +7,15 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     redis_url: str = "redis://redis:6379/0"
 
+    # SMTP - optional, only needed for the invoice-email feature.
+    # If left unset, email sending is simply unavailable (endpoint returns a clear error).
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from_email: str | None = None
+    smtp_use_tls: bool = True
+
     class Config:
         env_file = ".env"
 

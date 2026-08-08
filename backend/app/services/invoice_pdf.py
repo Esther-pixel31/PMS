@@ -420,3 +420,4 @@ def generate_invoice_pdf(invoice: Invoice) -> BytesIO:
     doc.build(elements)
     buffer.seek(0)
     return buffer
+
