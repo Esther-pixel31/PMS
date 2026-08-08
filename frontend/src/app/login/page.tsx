@@ -6,6 +6,7 @@ import Image from "next/image";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { setToken, setUserName } from "@/lib/auth";
+import Link from "next/link";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -94,6 +95,12 @@ export default function LoginPage() {
           >
             {loading ? "Logging in..." : "Log In"}
           </button>
+          <p className="text-center text-sm text-gray-500 pt-1">
+            Don&apos;t have an account?{" "}
+            <Link href="/signup" className="text-blue-600 font-medium hover:underline">
+              Sign Up
+            </Link>
+          </p>
         </form>
 
         <p className="text-center text-xs text-gray-400 mt-6">© 2026 Nyumbani Homes. All rights reserved.</p>
