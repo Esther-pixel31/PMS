@@ -208,51 +208,6 @@ def generate_monthly_invoices(payload: BulkInvoiceGenerate, db: DbSession, org: 
         created_invoice_numbers=created_numbers,
     )
 # ---- Email delivery - disabled for now, revisit in a future update ----
-@router.post("/send-emails", response_model=BulkEmailResult)
-def send_invoice_emails(
-    db: DbSession, org: CurrentOrg,
-    billing_period_start: date_type = Query(...),
-    billing_period_end: date_type = Query(...),
-):
-    """Emails each tenant their invoice PDF - skips tenants with no email on file,
-    doesn't fail the whole batch if one tenant's send fails."""
-    invoices = (
-        _org_scoped_invoice_query(db, org.id)
-        .filter(
-            Invoice.billing_period_start >= billing_period_start,
-            Invoice.billing_period_start <= billing_period_end,
-        )
-        .all()
-    )
-
-    sent_count = 0
-    skipped_no_email = []
-    failed = []
-
-    for invoice in invoices:
-        tenant = invoice.lease.tenant
-        if not tenant.email:
-            skipped_no_email.append(tenant.full_name)
-            continue
-
-        try:
-            pdf_buffer = generate_invoice_pdf(invoice)
-            send_invoice_email(
-                to_email=tenant.email,
-                tenant_name=tenant.full_name,
-                invoice_number=invoice.invoice_number,
-                org_name=org.name,
-                pdf_bytes=pdf_buffer.getvalue(),
-            )
-            sent_count += 1
-        except Exception as e:
-            failed.append(f"{tenant.full_name}: {str(e)}")
-
-    return BulkEmailResult(
-        sent_count=sent_count,
-        skipped_no_email=skipped_no_email,
-        failed=failed,
-    )
 
 @router.get("/{invoice_id}", response_model=InvoiceRead)
 def get_invoice(invoice_id: uuid.UUID, db: DbSession, org: CurrentOrg):

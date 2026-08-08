@@ -8,7 +8,7 @@ from app.models.lease import Lease
 from app.models.unit import Unit, UnitStatus
 from app.models.property import Property
 from app.models.tenant import Tenant
-from app.schemas.lease import LeaseCreate, LeaseEnd, LeaseRead, LeaseUpdate
+from app.schemas.lease import LeaseCreate, LeaseEnd, LeaseRead, LeaseUpdate, LeaseStatus
 
 router = APIRouter(prefix="/leases", tags=["leases"])
 
