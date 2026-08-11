@@ -9,6 +9,7 @@ from app.models.invoice import Invoice
 from app.models.water_reading import WaterReading
 from app.models.payment import Payment
 from app.models.generated_report import GeneratedReport
+from app.models.lease_document import LeaseDocument
 
 __all__ = [
     "Organization",

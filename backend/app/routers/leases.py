@@ -4,11 +4,14 @@ from datetime import date as date_type
 
 from app.core.database import DbSession, save
 from app.core.current_org import CurrentOrg
-from app.models.lease import Lease
+from app.models.lease import Lease, LeaseStatus
 from app.models.unit import Unit, UnitStatus
 from app.models.property import Property
 from app.models.tenant import Tenant
-from app.schemas.lease import LeaseCreate, LeaseEnd, LeaseRead, LeaseUpdate, LeaseStatus
+from app.schemas.lease import LeaseCreate, LeaseEnd, LeaseRead, LeaseUpdate
+from app.models.lease import DepositStatus
+from app.schemas.lease import GiveNoticeRequest, MoveOutRequest
+from app.schemas.lease import RenewLeaseRequest
 
 router = APIRouter(prefix="/leases", tags=["leases"])
 
@@ -60,7 +63,10 @@ def create_lease(payload: LeaseCreate, db: DbSession, org: CurrentOrg):
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
 
-    lease = Lease(**payload.model_dump())
+    lease_data = payload.model_dump()
+    if lease_data.get("deposit_amount") is None:
+        lease_data["deposit_amount"] = float(unit.deposit_amount)
+    lease = Lease(**lease_data)
     saved_lease = save(db, lease)
 
     unit.status = UnitStatus.occupied
@@ -82,6 +88,52 @@ def end_lease(lease_id: uuid.UUID, payload: LeaseEnd, db: DbSession, org: Curren
     unit = db.query(Unit).filter(Unit.id == lease.unit_id).first()
     if unit:
         unit.status = UnitStatus.vacant
+
+    return save(db, lease)
+
+@router.patch("/{lease_id}/give-notice", response_model=LeaseRead)
+def give_notice(lease_id: uuid.UUID, payload: GiveNoticeRequest, db: DbSession, org: CurrentOrg):
+    """Tenant has told the landlord they're planning to move out on a future date.
+    The lease stays billable until the actual move-out happens."""
+    lease = _org_scoped_lease_query(db, org.id).filter(Lease.id == lease_id).first()
+    if not lease:
+        raise HTTPException(status_code=404, detail="Lease not found")
+
+    if lease.status != LeaseStatus.active:
+        raise HTTPException(status_code=400, detail="Only an active lease can have notice given")
+
+    lease.notice_given_date = date_type.today()
+    lease.planned_move_out_date = payload.planned_move_out_date
+    lease.status = LeaseStatus.notice_given
+
+    return save(db, lease)
+
+
+@router.patch("/{lease_id}/move-out", response_model=LeaseRead)
+def move_out(lease_id: uuid.UUID, payload: MoveOutRequest, db: DbSession, org: CurrentOrg):
+    """The tenant has actually left. Records the inspection outcome and deposit
+    decision, closes the lease, and frees up the unit."""
+    lease = _org_scoped_lease_query(db, org.id).filter(Lease.id == lease_id).first()
+    if not lease:
+        raise HTTPException(status_code=404, detail="Lease not found")
+
+    if lease.status not in (LeaseStatus.active, LeaseStatus.notice_given):
+        raise HTTPException(status_code=400, detail="This lease has already been closed")
+
+    if payload.deposit_status in (DepositStatus.partially_returned, DepositStatus.withheld) and not payload.inspection_notes:
+        raise HTTPException(status_code=400, detail="Inspection notes are required when withholding or partially returning the deposit")
+
+    if payload.deposit_status in (DepositStatus.returned, DepositStatus.partially_returned) and payload.deposit_returned_amount is None:
+        raise HTTPException(status_code=400, detail="deposit_returned_amount is required for a return or partial return")
+
+    lease.end_date = payload.end_date
+    lease.status = LeaseStatus.ended
+    lease.deposit_status = payload.deposit_status
+    lease.deposit_returned_amount = payload.deposit_returned_amount
+    lease.inspection_notes = payload.inspection_notes
+
+    unit = lease.unit
+    unit.status = UnitStatus.vacant
 
     return save(db, lease)
 
@@ -154,3 +206,26 @@ def relocate_tenant(
     db.commit()
     db.refresh(new_lease)
     return new_lease
+
+@router.patch("/{lease_id}/renew", response_model=LeaseRead)
+def renew_lease(lease_id: uuid.UUID, payload: RenewLeaseRequest, db: DbSession, org: CurrentOrg):
+    """For fixed-term leases (e.g. annual) that need explicit renewal - extends
+    the same lease's end_date rather than creating a new lease record, so billing
+    history and the tenant's original start_date stay intact."""
+    lease = _org_scoped_lease_query(db, org.id).filter(Lease.id == lease_id).first()
+    if not lease:
+        raise HTTPException(status_code=404, detail="Lease not found")
+
+    if lease.status not in (LeaseStatus.active, LeaseStatus.notice_given):
+        raise HTTPException(status_code=400, detail="Only an active lease can be renewed")
+
+    if payload.new_end_date <= (lease.end_date or date_type.today()):
+        raise HTTPException(status_code=400, detail="New end date must be after the current end date")
+
+    lease.end_date = payload.new_end_date
+    # If they'd previously given notice to leave, renewing cancels that intent
+    lease.status = LeaseStatus.active
+    lease.notice_given_date = None
+    lease.planned_move_out_date = None
+
+    return save(db, lease)

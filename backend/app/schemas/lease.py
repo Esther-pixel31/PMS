@@ -3,7 +3,7 @@ from datetime import date
 from pydantic import BaseModel
 from app.schemas.base import ReadSchema
 from app.models.lease import LeaseStatus
-
+from app.models.lease import DepositStatus
 
 class LeaseBase(BaseModel):
     unit_id: uuid.UUID
@@ -30,4 +30,26 @@ class LeaseUpdate(BaseModel):
     status: LeaseStatus | None = None
 
 class LeaseRead(LeaseBase, ReadSchema):
-    pass
+    notice_given_date: date | None = None
+    planned_move_out_date: date | None = None
+    deposit_status: DepositStatus
+    deposit_returned_amount: float | None = None
+    inspection_notes: str | None = None
+
+
+class GiveNoticeRequest(BaseModel):
+    planned_move_out_date: date
+
+
+class MoveOutRequest(BaseModel):
+    """Filled in once the tenant has actually left and the unit's been inspected."""
+    end_date: date
+    deposit_status: DepositStatus
+    deposit_returned_amount: float | None = None  # required unless deposit_status is 'withheld'
+    inspection_notes: str | None = None  # required if withholding or partially returning
+
+
+class RenewLeaseRequest(BaseModel):
+    """For fixed-term leases only - extends the end_date. Landlords who don't
+    use fixed contracts (end_date stays null) never need this."""
+    new_end_date: date

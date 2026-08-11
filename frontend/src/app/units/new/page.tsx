@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Grid3x3, Building2, DollarSign, Trash, Lightbulb } from "lucide-react";
+import { Grid3x3, Building2, DollarSign, Trash, Wallet, Lightbulb } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
@@ -16,6 +16,7 @@ export default function NewUnitPage() {
   const [houseNumber, setHouseNumber] = useState("");
   const [rent, setRent] = useState("");
   const [garbageFee, setGarbageFee] = useState("");
+  const [depositAmount, setDepositAmount] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -38,6 +39,7 @@ export default function NewUnitPage() {
           house_number: houseNumber,
           rent: Number(rent),
           garbage_fee: Number(garbageFee || 0),
+          deposit_amount: Number(depositAmount || 0),
         }),
       });
       router.push("/units");
@@ -89,7 +91,7 @@ export default function NewUnitPage() {
                 </select>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">House Number</label>
                   <input
@@ -121,6 +123,17 @@ export default function NewUnitPage() {
                     value={garbageFee}
                     onChange={(e) => setGarbageFee(e.target.value)}
                     placeholder="e.g. 200"
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Deposit Amount (KES)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={depositAmount}
+                    onChange={(e) => setDepositAmount(e.target.value)}
+                    placeholder="e.g. 10000"
                     className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                   />
                 </div>
@@ -172,6 +185,14 @@ export default function NewUnitPage() {
                       {garbageFee ? `KES ${Number(garbageFee).toLocaleString()}` : "—"}
                     </span>
                   </div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="flex items-center gap-2 text-blue-100">
+                      <Wallet size={15} /> Deposit
+                    </span>
+                    <span className="font-semibold">
+                      {depositAmount ? `KES ${Number(depositAmount).toLocaleString()}` : "—"}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -183,7 +204,8 @@ export default function NewUnitPage() {
               </div>
               <p className="text-sm text-gray-500">
                 Rent and garbage fee set here are used automatically when generating this unit&apos;s
-                invoices — no need to enter them again later.
+                invoices — no need to enter them again later. The deposit amount is used only when
+                admitting a tenant and is never included in invoice totals.
               </p>
             </div>
           </div>

@@ -71,6 +71,7 @@ export interface Unit {
   house_number: string;
   rent: number;
   garbage_fee: number;
+  deposit_amount: number;
   status: UnitStatus;
   property_id: string;
 }
@@ -92,17 +93,6 @@ export interface TenantWithLease extends Tenant {
   lease_id: string;
 }
 
-export type LeaseStatus = "active" | "ended" | "terminated";
-
-export interface Lease {
-  id: string;
-  unit_id: string;
-  tenant_id: string;
-  start_date: string;
-  end_date: string | null;
-  deposit_amount: number | null;
-  status: LeaseStatus;
-}
 
 export interface WaterReading {
   id: string;
@@ -171,4 +161,29 @@ export interface BillingPreview {
   water_units_consumed: number | null;
   carried_balance: number;
   total_amount: number;
+}
+
+export type LeaseStatus = "active" | "notice_given" | "ended" | "terminated";
+export type DepositStatus = "held" | "returned" | "partially_returned" | "withheld";
+
+export interface Lease {
+  id: string;
+  unit_id: string;
+  tenant_id: string;
+  start_date: string;
+  end_date: string | null;
+  deposit_amount: number | null;
+  status: LeaseStatus;
+  notice_given_date: string | null;
+  planned_move_out_date: string | null;
+  deposit_status: DepositStatus;
+  deposit_returned_amount: number | null;
+  inspection_notes: string | null;
+}
+
+export interface LeaseDocument {
+  id: string;
+  lease_id: string;
+  file_name: string;
+  document_type: string | null;
 }
