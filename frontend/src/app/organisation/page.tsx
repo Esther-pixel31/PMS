@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Building2, Mail, Phone, MapPin, Save } from "lucide-react";
+import { Building2, Mail, Phone, MapPin, Save, Percent } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
@@ -14,10 +14,12 @@ export default function OrganisationPage() {
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  const [taxRate, setTaxRate] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
+
 
   useEffect(() => {
     apiFetch<{ organization_id: string }>("/auth/me")
@@ -28,6 +30,7 @@ export default function OrganisationPage() {
         setAddress(data.address || "");
         setPhone(data.phone || "");
         setEmail(data.email || "");
+        setTaxRate(data.tax_rate_percent?.toString() || "");
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load organisation"))
       .finally(() => setLoading(false));
@@ -43,7 +46,14 @@ export default function OrganisationPage() {
     try {
       await apiFetch(`/organizations/${org.id}`, {
         method: "PUT",
-        body: JSON.stringify({ name, address, phone, email }),
+        body: JSON.stringify({
+          name,
+          address,
+          phone,
+          email,
+          tax_entity_type: taxRate === "7.5" ? "individual" : taxRate === "30" ? "company" : null,
+          tax_rate_percent: taxRate ? Number(taxRate) : null,
+        }),
       });
       setSuccess(true);
     } catch (err) {
@@ -131,6 +141,22 @@ export default function OrganisationPage() {
                   </div>
                 </div>
 
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Tax Rate</label>
+                  <select
+                    value={taxRate}
+                    onChange={(e) => setTaxRate(e.target.value)}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
+                  >
+                    <option value="">Not set</option>
+                    <option value="7.5">7.5% — Individual (on gross income)</option>
+                    <option value="30">30% — Company (on net income)</option>
+                  </select>
+                  <p className="text-xs text-gray-400 mt-1">
+                    Used to estimate monthly tax on your Owner Statement. Confirm with KRA before filing.
+                  </p>
+                </div>
+
                 <button
                   type="submit"
                   disabled={saving}
@@ -160,6 +186,11 @@ export default function OrganisationPage() {
                   <div className="flex items-center gap-2 text-blue-100">
                     <Mail size={14} /> {email || "Email not set"}
                   </div>
+                  {taxRate && (
+                    <div className="flex items-center gap-2 text-blue-100 pt-3 border-t border-white/10">
+                      <Percent size={14} /> {taxRate}% tax rate
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

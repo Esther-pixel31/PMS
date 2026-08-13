@@ -16,6 +16,8 @@ import {
   MapPin,
   ChevronDown,
   DoorOpen,
+  Receipt,
+  FileBarChart,
 } from "lucide-react";
 
 interface NavItem {
@@ -93,7 +95,15 @@ const NAV_ITEMS: NavItem[] = [
     { label: "View Reports", href: "/reports" },
   ],
   },
-  
+  {
+  label: "Expenses",
+  icon: Receipt,
+  children: [
+    { label: "New Expense", href: "/expenses/new" },
+    { label: "View Expenses", href: "/expenses" },
+  ],
+},
+{ label: "Statements", href: "/statements", icon: FileBarChart },
   {
     label: "Location",
     icon: MapPin,

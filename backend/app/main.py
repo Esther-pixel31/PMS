@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import properties, units, locations, tenants, leases, invoices, water_readings, organization, payments, reports, auth, users, dashboard, billing
-from app.routers import lease_documents
+from app.routers import lease_documents, expenses, statements
 ...
 app = FastAPI(title="Property Management System API", version="0.1.0")
 
@@ -28,6 +28,8 @@ app.include_router(users.router, prefix="/api/v1")
 app.include_router(dashboard.router, prefix="/api/v1")
 app.include_router(billing.router, prefix="/api/v1")
 app.include_router(lease_documents.router, prefix="/api/v1")
+app.include_router(expenses.router, prefix="/api/v1")
+app.include_router(statements.router, prefix="/api/v1")
 
 
 @app.get("/health")

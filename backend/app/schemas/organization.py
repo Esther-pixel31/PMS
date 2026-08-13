@@ -9,6 +9,8 @@ class OrganizationCreate(BaseModel):
     phone: str | None = None
     email: str | None = None
     logo_url: str | None = None
+    tax_entity_type: str | None = None
+    tax_rate_percent: float | None = None
 
 
 class OrganizationUpdate(BaseModel):
@@ -17,6 +19,8 @@ class OrganizationUpdate(BaseModel):
     phone: str | None = None
     email: str | None = None
     logo_url: str | None = None
+    tax_entity_type: str | None = None
+    tax_rate_percent: float | None = None
 
 
 class OrganizationRead(ReadSchema):
@@ -25,3 +29,5 @@ class OrganizationRead(ReadSchema):
     phone: str | None
     email: str | None
     logo_url: str | None
+    tax_entity_type: str | None = None
+    tax_rate_percent: float | None = None

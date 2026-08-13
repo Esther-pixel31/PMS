@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String
+from sqlalchemy import Column, String, Numeric
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -13,6 +13,8 @@ class Organization(Base, UUIDPkMixin, TimestampMixin):
     phone = Column(String, nullable=True)
     email = Column(String, nullable=True)
     logo_url = Column(String, nullable=True)  # link to a hosted logo image, used on invoices
+    tax_entity_type = Column(String, nullable=True)  # "individual" (7.5%) or "company" (30%)
+    tax_rate_percent = Column(Numeric(5, 2), nullable=True)
 
     users = relationship("User", back_populates="organization")
     properties = relationship("Property", back_populates="organization")

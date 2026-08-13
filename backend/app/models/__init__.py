@@ -10,6 +10,7 @@ from app.models.water_reading import WaterReading
 from app.models.payment import Payment
 from app.models.generated_report import GeneratedReport
 from app.models.lease_document import LeaseDocument
+from app.models.expense import Expense
 
 __all__ = [
     "Organization",
@@ -23,4 +24,8 @@ __all__ = [
     "WaterReading",
     "Payment",
     "GeneratedReport",
+    'LeaseDocument',
+    'Expense',
+
+0
 ]

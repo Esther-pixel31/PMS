@@ -187,3 +187,23 @@ export interface LeaseDocument {
   file_name: string;
   document_type: string | null;
 }
+
+export interface Expense {
+  id: string;
+  property_id: string;
+  expense_date: string;
+  category: string;
+  amount: number;
+  description: string | null;
+}
+
+export interface Organization {
+  id: string;
+  name: string;
+  address: string | null;
+  phone: string | null;
+  email: string | null;
+  logo_url: string | null;
+  tax_entity_type: string | null;
+  tax_rate_percent: number | null;
+}
