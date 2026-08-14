@@ -15,6 +15,8 @@ class Organization(Base, UUIDPkMixin, TimestampMixin):
     logo_url = Column(String, nullable=True)  # link to a hosted logo image, used on invoices
     tax_entity_type = Column(String, nullable=True)  # "individual" (7.5%) or "company" (30%)
     tax_rate_percent = Column(Numeric(5, 2), nullable=True)
+    subscription_plan = Column(String, nullable=False, default="free")
+    subscription_status = Column(String, nullable=False, default="trial")
 
     users = relationship("User", back_populates="organization")
     properties = relationship("Property", back_populates="organization")

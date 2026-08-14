@@ -1,5 +1,5 @@
 import enum
-from sqlalchemy import Column, String, Enum
+from sqlalchemy import Column, String, Enum, Boolean
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -19,5 +19,6 @@ class User(Base, UUIDPkMixin, TimestampMixin, OrgScopedMixin):
     hashed_password = Column(String, nullable=False)
     full_name = Column(String, nullable=False)
     role = Column(Enum(UserRole), default=UserRole.staff, nullable=False)
+    is_platform_admin = Column(Boolean, default=False, nullable=False)
 
     organization = relationship("Organization", back_populates="users")

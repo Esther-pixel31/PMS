@@ -11,6 +11,9 @@ from app.models.payment import Payment
 from app.models.generated_report import GeneratedReport
 from app.models.lease_document import LeaseDocument
 from app.models.expense import Expense
+from app.models.platform_payment import PlatformPayment
+from app.models.activity_log import ActivityLog
+from app.models.platform_setting import PlatformSetting
 
 __all__ = [
     "Organization",
@@ -26,6 +29,7 @@ __all__ = [
     "GeneratedReport",
     'LeaseDocument',
     'Expense',
-
-0
+    'PlatformPayment',
+    'ActivityLog',
+    'PlatformSetting',
 ]

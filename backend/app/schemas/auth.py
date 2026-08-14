@@ -30,3 +30,4 @@ class UserRead(BaseModel):
     email: str
     full_name: str
     role: UserRole
+    is_platform_admin: bool

@@ -1,18 +1,28 @@
+import uuid
 from typing import Annotated
-from fastapi import Depends, HTTPException
+from fastapi import Depends, HTTPException, Header
 
 from app.core.database import DbSession
 from app.core.current_user import CurrentUser
 from app.models.organization import Organization
 
 
-def get_current_organization(db: DbSession, current_user: CurrentUser) -> Organization:
-    """Every request now resolves the organization from the logged-in user's
-    own organization_id - no more 'whichever org exists first'. Different
-    users now correctly see only their own organization's data."""
-    org = db.query(Organization).filter(Organization.id == current_user.organization_id).first()
+def get_current_organization(
+    db: DbSession,
+    current_user: CurrentUser,
+    x_view_org_id: str | None = Header(default=None),
+) -> Organization:
+    org_id = current_user.organization_id
+
+    if x_view_org_id and current_user.is_platform_admin:
+        try:
+            org_id = uuid.UUID(x_view_org_id)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid organization id")
+
+    org = db.query(Organization).filter(Organization.id == org_id).first()
     if not org:
-        raise HTTPException(status_code=400, detail="Your account's organization could not be found")
+        raise HTTPException(status_code=400, detail="Organization could not be found")
     return org
 
 
