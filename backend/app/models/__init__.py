@@ -14,6 +14,7 @@ from app.models.expense import Expense
 from app.models.platform_payment import PlatformPayment
 from app.models.activity_log import ActivityLog
 from app.models.platform_setting import PlatformSetting
+from app.models.mpesa_transaction import MpesaTransaction
 
 __all__ = [
     "Organization",

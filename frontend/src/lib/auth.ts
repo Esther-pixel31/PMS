@@ -27,3 +27,14 @@ export function clearToken() {
 export function isLoggedIn(): boolean {
   return !!getToken();
 }
+
+const IS_PLATFORM_ADMIN_KEY = "is_platform_admin";
+
+export function setPlatformAdmin(value: boolean) {
+  localStorage.setItem(IS_PLATFORM_ADMIN_KEY, value ? "1" : "0");
+}
+
+export function isPlatformAdmin(): boolean {
+  if (typeof window === "undefined") return false;
+  return localStorage.getItem(IS_PLATFORM_ADMIN_KEY) === "1";
+}

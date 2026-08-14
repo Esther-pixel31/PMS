@@ -15,6 +15,13 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     smtp_from_email: str | None = None
     smtp_use_tls: bool = True
+    
+    mpesa_consumer_key: str | None = None
+    mpesa_consumer_secret: str | None = None
+    mpesa_shortcode: str | None = None
+    mpesa_passkey: str | None = None
+    mpesa_callback_url: str | None = None
+    mpesa_env: str = "sandbox"
 
     class Config:
         env_file = ".env"

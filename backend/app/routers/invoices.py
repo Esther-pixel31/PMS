@@ -219,6 +219,12 @@ def get_invoice(invoice_id: uuid.UUID, db: DbSession, org: CurrentOrg):
 
 @router.post("/", response_model=InvoiceRead, status_code=201)
 def create_invoice(payload: InvoiceCreate, db: DbSession, org: CurrentOrg):
+    if org.subscription_status == "trial" and org.trial_invoice_count >= 5:
+        raise HTTPException(
+            status_code=402,
+            detail="Trial limit reached (5 invoices). Please subscribe to continue.",
+        )
+
     lease = (
         db.query(Lease)
         .join(Unit, Lease.unit_id == Unit.id)
@@ -240,6 +246,9 @@ def create_invoice(payload: InvoiceCreate, db: DbSession, org: CurrentOrg):
     )
     if invoice is None:
         raise HTTPException(status_code=409, detail="This lease already has an invoice for that month")
+
+    if org.subscription_status == "trial":
+        org.trial_invoice_count += 1
 
     db.commit()
     db.refresh(invoice)

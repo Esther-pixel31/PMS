@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { setToken, setUserName } from "@/lib/auth";
+import { setToken, setUserName, setPlatformAdmin } from "@/lib/auth";
 import Link from "next/link";
 
 export default function LoginPage() {
@@ -28,10 +28,11 @@ export default function LoginPage() {
       });
       setToken(res.access_token);
 
-      const me = await apiFetch<{ full_name: string }>("/auth/me");
+      const me = await apiFetch<{ full_name: string; is_platform_admin: boolean }>("/auth/me");
       setUserName(me.full_name);
+      setPlatformAdmin(me.is_platform_admin);
 
-      router.push("/dashboard");
+      router.push(me.is_platform_admin ? "/admin/dashboard" : "/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
