@@ -38,3 +38,26 @@ export function isPlatformAdmin(): boolean {
   if (typeof window === "undefined") return false;
   return localStorage.getItem(IS_PLATFORM_ADMIN_KEY) === "1";
 }
+
+const VIEW_ORG_KEY = "admin_view_org_id";
+const VIEW_ORG_NAME_KEY = "admin_view_org_name";
+
+export function startViewingOrg(orgId: string, orgName: string) {
+  localStorage.setItem(VIEW_ORG_KEY, orgId);
+  localStorage.setItem(VIEW_ORG_NAME_KEY, orgName);
+}
+
+export function stopViewingOrg() {
+  localStorage.removeItem(VIEW_ORG_KEY);
+  localStorage.removeItem(VIEW_ORG_NAME_KEY);
+}
+
+export function getViewingOrgId(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(VIEW_ORG_KEY);
+}
+
+export function getViewingOrgName(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(VIEW_ORG_NAME_KEY);
+}
