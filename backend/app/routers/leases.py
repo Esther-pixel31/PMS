@@ -166,6 +166,7 @@ def delete_lease(lease_id: uuid.UUID, db: DbSession, org: CurrentOrg):
 def relocate_tenant(
     db: DbSession, org: CurrentOrg,
     tenant_id: uuid.UUID, new_unit_id: uuid.UUID, move_date: date_type,
+    opening_balance: float = 0,
 ):
     """Ends a tenant's current active lease and creates a new one on a different
     unit, in a single transaction - the actual 'move' action."""
@@ -199,6 +200,7 @@ def relocate_tenant(
         tenant_id=tenant_id,
         start_date=move_date,
         status=LeaseStatus.active,
+        opening_balance=opening_balance,
     )
     db.add(new_lease)
     new_unit.status = UnitStatus.occupied

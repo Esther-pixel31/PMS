@@ -1,4 +1,4 @@
-import { getToken } from "@/lib/auth";
+import { getToken, getViewingOrgId } from "@/lib/auth";
 
 const API_BASE_URL =
   typeof window === "undefined"
@@ -7,14 +7,22 @@ const API_BASE_URL =
 
 export async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const token = getToken();
+  const viewOrgId = getViewingOrgId();
 
   const res = await fetch(`${API_BASE_URL}${path}`, {
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(viewOrgId ? { "X-View-Org-Id": viewOrgId } : {}),
     },
     ...options,
   });
+
+  if (res.status === 401) {
+    localStorage.removeItem("access_token");
+    if (typeof window !== "undefined") window.location.href = "/login";
+    throw new Error("Session expired. Please log in again.");
+  }
 
   if (!res.ok) {
     const body = await res.json().catch(() => null);

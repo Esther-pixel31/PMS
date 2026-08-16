@@ -18,6 +18,7 @@ import {
   DoorOpen,
   Receipt,
   FileBarChart,
+  LifeBuoy,
 } from "lucide-react";
 
 interface NavItem {
@@ -112,6 +113,7 @@ const NAV_ITEMS: NavItem[] = [
       { label: "View Locations", href: "/locations" },
     ],
   },
+  { label: "Support", href: "/support", icon: LifeBuoy },
 ];
 
 export default function Sidebar() {

@@ -25,7 +25,7 @@ def register(payload: RegisterRequest, db: DbSession):
         email=payload.email,
         hashed_password=hash_password(payload.password),
         full_name=payload.full_name,
-        role=UserRole.admin,  # the person who registers the org is its admin
+        role=UserRole.landlord,  # the person who registers the org is its landlord/owner
     )
     db.add(user)
     db.commit()

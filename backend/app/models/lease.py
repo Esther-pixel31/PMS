@@ -30,7 +30,8 @@ class Lease(Base, UUIDPkMixin, TimestampMixin):
     end_date = Column(Date, nullable=True)
     deposit_amount = Column(Numeric(12, 2), nullable=True)
     status = Column(Enum(LeaseStatus), default=LeaseStatus.active, nullable=False)
-
+    opening_balance = Column(Numeric(12, 2), nullable=False, default=0)
+    
     # Move-out notice
     notice_given_date = Column(Date, nullable=True)
     planned_move_out_date = Column(Date, nullable=True)

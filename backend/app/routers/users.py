@@ -16,7 +16,7 @@ def list_users(db: DbSession, org: CurrentOrg):
     return db.query(User).filter(User.organization_id == org.id).all()
 
 
-@router.post("/", response_model=UserRead, status_code=201, dependencies=[Depends(require_role(UserRole.admin))])
+@router.post("/", response_model=UserRead, status_code=201, dependencies=[Depends(require_role(UserRole.landlord))])
 def create_user(
     db: DbSession, org: CurrentOrg,
     email: str, password: str, full_name: str, role: UserRole = UserRole.staff,
@@ -36,7 +36,7 @@ def create_user(
     return save(db, user)
 
 
-@router.delete("/{user_id}", status_code=204, dependencies=[Depends(require_role(UserRole.admin))])
+@router.delete("/{user_id}", status_code=204, dependencies=[Depends(require_role(UserRole.landlord))])
 def delete_user(user_id: uuid.UUID, db: DbSession, org: CurrentOrg):
     user = db.query(User).filter(User.id == user_id, User.organization_id == org.id).first()
     if not user:

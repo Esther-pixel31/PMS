@@ -104,7 +104,10 @@ def _create_invoice_for_lease(
         .order_by(Invoice.billing_period_start.desc())
         .first()
     )
-    carried_balance = last_invoice.balance if last_invoice else 0
+    # If this is the tenant's first invoice, carry forward any pre-existing
+    # balance they had before joining the system (rent/water arrears from
+    # their previous records). After that, normal invoice-to-invoice carrying applies.
+    carried_balance = last_invoice.balance if last_invoice else float(lease.opening_balance or 0)
 
     invoice = Invoice(
         lease_id=lease.id,

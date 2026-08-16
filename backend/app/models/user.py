@@ -7,9 +7,10 @@ from app.models.mixins import UUIDPkMixin, TimestampMixin, OrgScopedMixin
 
 
 class UserRole(str, enum.Enum):
-    admin = "admin"
-    manager = "manager"
-    staff = "staff"
+    landlord = "landlord"   # owns/manages their organization (was "admin" - renamed to avoid confusion with platform admin)
+    manager = "manager"     # staff member with elevated permissions within an org
+    staff = "staff"         # basic staff member within an org
+    tenant = "tenant"       # will be used once the Tenant Dashboard is built
 
 
 class User(Base, UUIDPkMixin, TimestampMixin, OrgScopedMixin):

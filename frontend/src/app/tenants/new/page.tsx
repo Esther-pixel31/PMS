@@ -21,6 +21,7 @@ export default function NewTenantPage() {
   const [phone, setPhone] = useState("");
   const [idNumber, setIdNumber] = useState("");
   const [profession, setProfession] = useState("");
+  const [openingBalance, setOpeningBalance] = useState("");
   const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
 
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +71,7 @@ export default function NewTenantPage() {
           unit_id: unitId,
           tenant_id: tenant.id,
           start_date: startDate,
+          opening_balance: openingBalance ? Number(openingBalance) : 0,
         }),
       });
 
@@ -199,6 +201,23 @@ export default function NewTenantPage() {
                     placeholder="e.g. Teacher"
                     className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                   />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                    Opening Balance (KES) <span className="text-gray-400 font-normal">— optional</span>
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={openingBalance}
+                    onChange={(e) => setOpeningBalance(e.target.value)}
+                    placeholder="0"
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                  />
+                  <p className="text-xs text-gray-400 mt-1">
+                    If this tenant already owed rent, water, or other charges from before you started using this system,
+                    enter the total amount here — it will be added to their first invoice.
+                  </p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">Move-in Date</label>

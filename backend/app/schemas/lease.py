@@ -11,6 +11,7 @@ class LeaseBase(BaseModel):
     start_date: date
     end_date: date | None = None
     deposit_amount: float | None = None
+    opening_balance: float = 0 
     status: LeaseStatus = LeaseStatus.active
 
 

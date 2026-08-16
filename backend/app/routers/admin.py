@@ -20,6 +20,8 @@ from app.schemas.admin import (
     SubscriptionUpdate, ActivityLogRead, SettingUpdate, SettingRead,
 )
 from app.schemas.platform_payment import PlatformPaymentCreate, PlatformPaymentRead
+from app.models.support_ticket import SupportTicket, SupportTicketReply
+from app.schemas.support_ticket import TicketUpdate, ReplyCreate, ReplyRead, TicketWithReplies, AdminTicketSummary
 
 router = APIRouter(
     prefix="/admin", tags=["admin"],
@@ -221,3 +223,68 @@ def update_setting(key: str, payload: SettingUpdate, db: DbSession, admin: User 
     db.commit()
     log_activity(db, "setting_changed", f"Updated setting '{key}'", actor_email=admin.email)
     return SettingRead(key=key, value=setting.value)
+
+# ---- Ticket support ----
+
+@router.get("/support-tickets", response_model=list[AdminTicketSummary])
+def list_all_tickets(db: DbSession):
+    tickets = db.query(SupportTicket).order_by(SupportTicket.created_at.desc()).all()
+    return [
+        AdminTicketSummary(
+            id=t.id, created_at=t.created_at, updated_at=t.updated_at,
+            organization_id=t.organization_id, organization_name=t.organization.name,
+            submitted_by_email=t.submitted_by_email, subject=t.subject, description=t.description,
+            status=t.status, priority=t.priority, reply_count=len(t.replies),
+        )
+        for t in tickets
+    ]
+
+
+@router.get("/support-tickets/{ticket_id}", response_model=TicketWithReplies)
+def get_ticket_admin(ticket_id: uuid.UUID, db: DbSession):
+    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    return TicketWithReplies(
+        id=ticket.id, created_at=ticket.created_at, updated_at=ticket.updated_at,
+        organization_id=ticket.organization_id, organization_name=ticket.organization.name,
+        submitted_by_email=ticket.submitted_by_email, subject=ticket.subject,
+        description=ticket.description, status=ticket.status, priority=ticket.priority,
+        replies=[ReplyRead.model_validate(r) for r in ticket.replies],
+    )
+
+
+@router.patch("/support-tickets/{ticket_id}", response_model=AdminTicketSummary)
+def update_ticket_status(ticket_id: uuid.UUID, payload: TicketUpdate, db: DbSession, admin: User = Depends(require_platform_admin)):
+    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(ticket, field, value)
+    db.commit()
+    log_activity(db, "ticket_updated", f"Ticket '{ticket.subject}' -> {ticket.status.value}",
+                 actor_email=admin.email, organization_id=ticket.organization_id)
+    return AdminTicketSummary(
+        id=ticket.id, created_at=ticket.created_at, updated_at=ticket.updated_at,
+        organization_id=ticket.organization_id, organization_name=ticket.organization.name,
+        submitted_by_email=ticket.submitted_by_email, subject=ticket.subject, description=ticket.description,
+        status=ticket.status, priority=ticket.priority, reply_count=len(ticket.replies),
+    )
+
+
+@router.post("/support-tickets/{ticket_id}/replies", response_model=ReplyRead, status_code=201)
+def admin_reply_to_ticket(ticket_id: uuid.UUID, payload: ReplyCreate, db: DbSession, admin: User = Depends(require_platform_admin)):
+    ticket = db.query(SupportTicket).filter(SupportTicket.id == ticket_id).first()
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+
+    reply = SupportTicketReply(ticket_id=ticket.id, author_email=admin.email, is_admin_reply=True, message=payload.message)
+    db.add(reply)
+    if ticket.status == "open":
+        ticket.status = "in_progress"
+    db.commit()
+    db.refresh(reply)
+
+    log_activity(db, "ticket_replied", f"Admin replied to '{ticket.subject}'",
+                 actor_email=admin.email, organization_id=ticket.organization_id)
+    return reply

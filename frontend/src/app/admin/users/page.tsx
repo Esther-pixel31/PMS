@@ -52,7 +52,9 @@ export default function AdminUsersPage() {
                     <td className="px-6 py-4 font-medium text-gray-900">{u.full_name}</td>
                     <td className="px-6 py-4 text-gray-600">{u.email}</td>
                     <td className="px-6 py-4 text-gray-600">{u.organization_name}</td>
-                    <td className="px-6 py-4 text-gray-600 capitalize">{u.role}</td>
+                    <td className="px-6 py-4 text-gray-600 capitalize">
+                      {u.is_platform_admin ? "Admin" : u.role}
+                    </td>
                     <td className="px-6 py-4">
                       {u.is_platform_admin ? (
                         <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-blue-50 text-blue-600">Yes</span>

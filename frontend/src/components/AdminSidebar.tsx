@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import Image from "next/image";
 import {
   LayoutDashboard, Building2, Users2, CreditCard, Wallet,
-  ScrollText, Settings, ShieldCheck,
+  ScrollText, Settings, ShieldCheck, LifeBuoy
 } from "lucide-react";
 
 const NAV_ITEMS = [
@@ -16,6 +16,7 @@ const NAV_ITEMS = [
   { label: "Payments", href: "/admin/payments", icon: Wallet },
   { label: "Activity Logs", href: "/admin/activity", icon: ScrollText },
   { label: "Settings", href: "/admin/settings", icon: Settings },
+  { label: "Support", href: "/admin/support", icon: LifeBuoy },
 ];
 
 export default function AdminSidebar() {

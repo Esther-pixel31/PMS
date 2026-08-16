@@ -207,3 +207,34 @@ export interface Organization {
   tax_entity_type: string | null;
   tax_rate_percent: number | null;
 }
+
+export type TicketStatus = "open" | "in_progress" | "resolved" | "closed";
+export type TicketPriority = "low" | "medium" | "high";
+
+export interface Ticket {
+  id: string;
+  organization_id: string;
+  submitted_by_email: string;
+  subject: string;
+  description: string;
+  status: TicketStatus;
+  priority: TicketPriority;
+}
+
+export interface TicketReply {
+  id: string;
+  author_email: string;
+  is_admin_reply: boolean;
+  message: string;
+  created_at: string;
+}
+
+export interface TicketWithReplies extends Ticket {
+  organization_name: string;
+  replies: TicketReply[];
+}
+
+export interface AdminTicketSummary extends Ticket {
+  organization_name: string;
+  reply_count: number;
+}

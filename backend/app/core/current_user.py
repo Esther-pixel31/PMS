@@ -30,7 +30,7 @@ def get_current_user(db: DbSession, token: str = Depends(oauth2_scheme)) -> User
 
 def require_role(*allowed_roles: UserRole):
     """Use as a dependency to restrict an endpoint to specific roles, e.g.
-    Depends(require_role(UserRole.admin))"""
+    Depends(require_role(UserRole.landlord))"""
     def checker(current_user: CurrentUser) -> User:
         if current_user.role not in allowed_roles:
             raise HTTPException(status_code=403, detail="You don't have permission to do this")

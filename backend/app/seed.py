@@ -51,7 +51,7 @@ def seed():
                 email="esther@nyumbani.com",
                 hashed_password=hash_password("password123"),
                 full_name="Esther Mutua",
-                role=UserRole.admin,
+                role=UserRole.landlord,
             )
             db.add(user)
             db.flush()
