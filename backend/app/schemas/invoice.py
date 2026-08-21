@@ -34,14 +34,18 @@ class InvoiceRead(ReadSchema):
     rent_amount: float
     garbage_amount: float
     water_amount: float
+    electricity_amount: float
+    parking_amount: float
+    security_amount: float
+    internet_amount: float
+    other_recurring_amount: float
     other_charges: float
     carried_balance: float
     amount_paid: float
     status: InvoiceStatus
     total_amount: float
     balance: float
-
-
+    
 class BulkInvoiceGenerate(BaseModel):
     property_id: uuid.UUID | None = None  # if omitted, generates for the whole organization
     billing_period_start: date

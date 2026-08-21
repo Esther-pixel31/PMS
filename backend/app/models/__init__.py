@@ -15,6 +15,7 @@ from app.models.platform_payment import PlatformPayment
 from app.models.activity_log import ActivityLog
 from app.models.platform_setting import PlatformSetting
 from app.models.mpesa_transaction import MpesaTransaction
+from app.models.electricity_reading import ElectricityReading
 from app.models.support_ticket import SupportTicket, SupportTicketReply
 
 __all__ = [
@@ -37,4 +38,5 @@ __all__ = [
     'MpesaTransaction',
     'SupportTicket',
     'SupportTicketReply',
+    'ElectricityReading'
 ]

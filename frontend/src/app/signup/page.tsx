@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Mail, Lock, User, Building2, Eye, EyeOff } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { setToken, setUserName } from "@/lib/auth";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -43,6 +44,31 @@ export default function SignupPage() {
     }
   }
 
+  async function handleGoogleToken(idToken: string) {
+    if (!organizationName.trim()) {
+      setError("Please enter your organisation name before signing up with Google.");
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await apiFetch<{ access_token: string }>("/auth/google", {
+        method: "POST",
+        body: JSON.stringify({ id_token: idToken, organization_name: organizationName }),
+      });
+      setToken(res.access_token);
+
+      const me = await apiFetch<{ full_name: string }>("/auth/me");
+      setUserName(me.full_name);
+
+      router.push("/dashboard");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Google sign-up failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4 py-10">
       <div className="w-full max-w-sm">
@@ -58,6 +84,10 @@ export default function SignupPage() {
           {error && (
             <div className="bg-red-50 text-red-600 text-sm rounded-lg px-4 py-2.5">{error}</div>
           )}
+
+          <div className="flex justify-center mt-2">
+            <GoogleSignInButton onToken={handleGoogleToken} />
+          </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Organisation Name</label>

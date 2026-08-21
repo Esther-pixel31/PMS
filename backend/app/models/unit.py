@@ -21,8 +21,19 @@ class Unit(Base, UUIDPkMixin, TimestampMixin):
     rent = Column(Numeric(12, 2), nullable=False)
     deposit_amount = Column(Numeric(12, 2), nullable=False, default=0)
     garbage_fee = Column(Numeric(12, 2), nullable=False, default=0)
+    penalty_fee_per_day = Column(Numeric(12, 2), nullable=False, default=0)
+
+    # Optional recurring charges - electricity is handled via ElectricityReading
+    # (metered, like water), not a flat fee here
+    parking_fee = Column(Numeric(12, 2), nullable=False, default=0)
+    security_fee = Column(Numeric(12, 2), nullable=False, default=0)
+    internet_fee = Column(Numeric(12, 2), nullable=False, default=0)
+    other_recurring_fee = Column(Numeric(12, 2), nullable=False, default=0)
+    other_recurring_description = Column(String, nullable=True)
+
     status = Column(Enum(UnitStatus), default=UnitStatus.vacant, nullable=False)
 
     property = relationship("Property", back_populates="units")
     leases = relationship("Lease", back_populates="unit")
     water_readings = relationship("WaterReading", back_populates="unit")
+    electricity_readings = relationship("ElectricityReading", back_populates="unit")

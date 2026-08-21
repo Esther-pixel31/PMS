@@ -13,18 +13,14 @@ from app.schemas.electricity_reading import ElectricityReadingCreate, Electricit
 router = APIRouter(prefix="/electricity-readings", tags=["electricity-readings"])
 
 
-def _org_scoped_reading_query(db: DbSession, org_id: uuid.UUID):
-    return (
+@router.get("/", response_model=list[ElectricityReadingRead])
+def list_electricity_readings(db: DbSession, org: CurrentOrg, unit_id: uuid.UUID | None = Query(default=None)):
+    query = (
         db.query(ElectricityReading)
         .join(Unit, ElectricityReading.unit_id == Unit.id)
         .join(Property, Unit.property_id == Property.id)
-        .filter(Property.organization_id == org_id)
+        .filter(Property.organization_id == org.id)
     )
-
-
-@router.get("/", response_model=list[ElectricityReadingRead])
-def list_electricity_readings(db: DbSession, org: CurrentOrg, unit_id: uuid.UUID | None = Query(default=None)):
-    query = _org_scoped_reading_query(db, org.id)
     if unit_id:
         query = query.filter(ElectricityReading.unit_id == unit_id)
     return query.order_by(ElectricityReading.reading_date.desc()).all()
@@ -32,7 +28,13 @@ def list_electricity_readings(db: DbSession, org: CurrentOrg, unit_id: uuid.UUID
 
 @router.get("/{reading_id}", response_model=ElectricityReadingRead)
 def get_electricity_reading(reading_id: uuid.UUID, db: DbSession, org: CurrentOrg):
-    reading = _org_scoped_reading_query(db, org.id).filter(ElectricityReading.id == reading_id).first()
+    reading = (
+        db.query(ElectricityReading)
+        .join(Unit, ElectricityReading.unit_id == Unit.id)
+        .join(Property, Unit.property_id == Property.id)
+        .filter(ElectricityReading.id == reading_id, Property.organization_id == org.id)
+        .first()
+    )
     if not reading:
         raise HTTPException(status_code=404, detail="Electricity reading not found")
     return reading
@@ -90,10 +92,40 @@ def create_electricity_reading(payload: ElectricityReadingCreate, db: DbSession,
 
 @router.put("/{reading_id}", response_model=ElectricityReadingRead)
 def update_electricity_reading(reading_id: uuid.UUID, payload: ElectricityReadingUpdate, db: DbSession, org: CurrentOrg):
-    reading = _org_scoped_reading_query(db, org.id).filter(ElectricityReading.id == reading_id).first()
+    reading = (
+        db.query(ElectricityReading)
+        .join(Unit, ElectricityReading.unit_id == Unit.id)
+        .join(Property, Unit.property_id == Property.id)
+        .filter(ElectricityReading.id == reading_id, Property.organization_id == org.id)
+        .first()
+    )
     if not reading:
         raise HTTPException(status_code=404, detail="Electricity reading not found")
 
-    for field in payload.dict(exclude_unset=True):
-        setattr(reading, field, getattr(payload, field))
-        
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(reading, field, value)
+
+    if reading.current_reading < reading.previous_reading:
+        raise HTTPException(status_code=400, detail="Current reading can't be less than previous reading")
+
+    return save(db, reading)
+
+
+@router.delete("/{reading_id}", status_code=204)
+def delete_electricity_reading(reading_id: uuid.UUID, db: DbSession, org: CurrentOrg):
+    reading = (
+        db.query(ElectricityReading)
+        .join(Unit, ElectricityReading.unit_id == Unit.id)
+        .join(Property, Unit.property_id == Property.id)
+        .filter(ElectricityReading.id == reading_id, Property.organization_id == org.id)
+        .first()
+    )
+    if not reading:
+        raise HTTPException(status_code=404, detail="Electricity reading not found")
+
+    linked_invoice = db.query(Invoice).filter(Invoice.electricity_reading_id == reading_id).first()
+    if linked_invoice:
+        raise HTTPException(status_code=409, detail="This reading is linked to an invoice and can't be deleted")
+
+    db.delete(reading)
+    db.commit()

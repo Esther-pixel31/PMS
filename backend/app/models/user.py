@@ -17,7 +17,8 @@ class User(Base, UUIDPkMixin, TimestampMixin, OrgScopedMixin):
     __tablename__ = "users"
 
     email = Column(String, unique=True, nullable=False, index=True)
-    hashed_password = Column(String, nullable=False)
+    hashed_password = Column(String, nullable=True)
+    google_id = Column(String, unique=True, nullable=True, index=True)
     full_name = Column(String, nullable=False)
     role = Column(Enum(UserRole), default=UserRole.staff, nullable=False)
     is_platform_admin = Column(Boolean, default=False, nullable=False)

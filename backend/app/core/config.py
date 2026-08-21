@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     mpesa_callback_url: str | None = None
     mpesa_env: str = "sandbox"
 
+    google_client_id: str | None = None    
+    google_client_secret: str | None = None
+
     class Config:
         env_file = ".env"
 

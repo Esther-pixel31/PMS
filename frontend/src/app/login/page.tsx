@@ -6,6 +6,8 @@ import Image from "next/image";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import { apiFetch } from "@/lib/api";
 import { setToken, setUserName, setPlatformAdmin } from "@/lib/auth";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
+
 import Link from "next/link";
 
 export default function LoginPage() {
@@ -40,6 +42,28 @@ export default function LoginPage() {
     }
   }
 
+  async function handleGoogleToken(idToken: string) {
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await apiFetch<{ access_token: string }>("/auth/google", {
+        method: "POST",
+        body: JSON.stringify({ id_token: idToken }),
+      });
+      setToken(res.access_token);
+
+      const me = await apiFetch<{ full_name: string; is_platform_admin: boolean }>("/auth/me");
+      setUserName(me.full_name);
+      setPlatformAdmin(me.is_platform_admin);
+
+      router.push(me.is_platform_admin ? "/admin/dashboard" : "/dashboard");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Google sign-in failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
       <div className="w-full max-w-sm">
@@ -55,6 +79,8 @@ export default function LoginPage() {
           {error && (
             <div className="bg-red-50 text-red-600 text-sm rounded-lg px-4 py-2.5">{error}</div>
           )}
+
+          
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Email</label>
@@ -83,10 +109,20 @@ export default function LoginPage() {
                 placeholder="••••••••"
                 className="w-full outline-none text-sm text-gray-800 placeholder:text-gray-400"
               />
+
               <button type="button" onClick={() => setShowPassword((s) => !s)} className="text-gray-400">
                 {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>
             </div>
+          </div>
+
+          <div className="flex items-center gap-3 my-4">
+            <div className="flex-1 border-t border-gray-200" />
+            <span className="text-xs text-gray-400">OR</span>
+            <div className="flex-1 border-t border-gray-200" />
+          </div>
+          <div className="flex justify-center">
+            <GoogleSignInButton onToken={handleGoogleToken} />
           </div>
 
           <button
