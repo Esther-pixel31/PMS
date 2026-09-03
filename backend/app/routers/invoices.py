@@ -7,6 +7,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy import extract
 
 from app.core.database import DbSession, save
+from app.core.config import settings
 from app.core.current_org import CurrentOrg
 from app.models.invoice import Invoice
 from app.models.lease import Lease, LeaseStatus
@@ -211,6 +212,12 @@ def generate_monthly_invoices(payload: BulkInvoiceGenerate, db: DbSession, org: 
         created_invoice_numbers=created_numbers,
     )
 # ---- Email delivery - disabled for now, revisit in a future update ----
+@router.get("/messaging-status")
+def get_messaging_status(org: CurrentOrg):
+    return {
+        "whatsapp_enabled": bool(settings.twilio_account_sid and settings.twilio_auth_token),
+        "sms_enabled": bool(settings.africastalking_username and settings.africastalking_api_key),
+    } 
 
 @router.get("/{invoice_id}", response_model=InvoiceRead)
 def get_invoice(invoice_id: uuid.UUID, db: DbSession, org: CurrentOrg):

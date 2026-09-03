@@ -75,7 +75,6 @@ const NAV_ITEMS: NavItem[] = [
   label: "Invoices",
   icon: FileText,
   children: [
-    { label: "New Invoice", href: "/invoices/new" },
     { label: "Generate Invoices", href: "/invoices/generate" },
     { label: "View Invoices", href: "/invoices" },
     ],

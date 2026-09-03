@@ -48,6 +48,7 @@ export interface Property {
   number_of_rooms: number;
   num_of_bedrooms: number;
   location_id: string;
+  water_rate_per_unit: number;
   organization_id: string;
 }
 
@@ -87,6 +88,7 @@ export interface Tenant {
   phone: string | null;
   id_number: string | null;
   profession: string | null;
+  is_archived: boolean;
 }
 
 export interface TenantWithLease extends Tenant {
@@ -135,6 +137,12 @@ export interface Payment {
   payment_date: string;
   method: PaymentMethod;
   reference: string | null;
+}
+
+export interface PaymentDetailed extends Payment {
+  tenant_name: string;
+  house_number: string;
+  property_name: string;
 }
 
 export interface InvoiceForPaymentDropdown {

@@ -6,6 +6,7 @@ from app.core.current_org import CurrentOrg
 from app.models.unit import Unit
 from app.models.property import Property
 from app.schemas.unit import UnitCreate, UnitUpdate, UnitRead, UnitReadDetailed
+from app.models.lease import Lease
 
 router = APIRouter(prefix="/units", tags=["units"])
 
@@ -81,14 +82,18 @@ def update_unit(unit_id: uuid.UUID, payload: UnitUpdate, db: DbSession, org: Cur
 
 @router.delete("/{unit_id}", status_code=204)
 def delete_unit(unit_id: uuid.UUID, db: DbSession, org: CurrentOrg):
-    unit = (
-        db.query(Unit)
-        .join(Property)
-        .filter(Unit.id == unit_id, Property.organization_id == org.id)
-        .first()
-    )
+    unit = db.query(Unit).join(Property).filter(
+        Unit.id == unit_id, Property.organization_id == org.id
+    ).first()
     if not unit:
         raise HTTPException(status_code=404, detail="Unit not found")
+
+    has_any_lease = db.query(Lease).filter(Lease.unit_id == unit_id).first()
+    if has_any_lease:
+        raise HTTPException(
+            status_code=409,
+            detail="This unit has lease history and can't be deleted - this preserves your billing records.",
+        )
 
     db.delete(unit)
     db.commit()

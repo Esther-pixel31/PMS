@@ -2,11 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Grid3x3, Building2, Trash2, Pencil } from "lucide-react";
+import { Plus, Grid3x3, Building2, Trash2, Pencil, X } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
+import ConfirmModal from "@/components/ConfirmModal";
+import Toast from "@/components/Toast";
 import { apiFetch } from "@/lib/api";
+import { useToast } from "@/lib/useToast";
 import type { UnitDetailed } from "@/lib/types";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -19,21 +22,30 @@ export default function UnitsPage() {
   const [units, setUnits] = useState<UnitDetailed[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [editingUnit, setEditingUnit] = useState<UnitDetailed | null>(null);
+  const [deletingUnit, setDeletingUnit] = useState<UnitDetailed | null>(null);
+  const { toast, showToast, clearToast } = useToast();
 
-  useEffect(() => {
+  function loadData() {
+    setLoading(true);
     apiFetch<UnitDetailed[]>("/units/detailed")
       .then(setUnits)
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load units"))
       .finally(() => setLoading(false));
-  }, []);
+  }
 
-  async function handleDelete(id: string) {
-    if (!confirm("Delete this unit? This can't be undone.")) return;
+  useEffect(() => { loadData(); }, []);
+
+  async function confirmDelete() {
+    if (!deletingUnit) return;
     try {
-      await apiFetch(`/units/${id}`, { method: "DELETE" });
-      setUnits((prev) => prev.filter((u) => u.id !== id));
+      await apiFetch(`/units/${deletingUnit.id}`, { method: "DELETE" });
+      setUnits((prev) => prev.filter((u) => u.id !== deletingUnit.id));
+      showToast("Unit deleted successfully");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to delete unit");
+      showToast(err instanceof Error ? err.message : "Failed to delete unit", "error");
+    } finally {
+      setDeletingUnit(null);
     }
   }
 
@@ -48,12 +60,8 @@ export default function UnitsPage() {
             <h2 className="text-lg font-bold text-gray-900">All Units</h2>
             <p className="text-sm text-gray-500 mt-0.5">{units.length} house numbers total</p>
           </div>
-          <Link
-            href="/units/new"
-            className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg px-4 py-2.5 transition-colors"
-          >
-            <Plus size={16} />
-            Add Unit
+          <Link href="/units/new" className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg px-4 py-2.5 transition-colors">
+            <Plus size={16} /> Add Unit
           </Link>
         </div>
 
@@ -94,12 +102,11 @@ export default function UnitsPage() {
                     </td>
                     <td className="px-6 py-4 text-gray-600">
                       <div className="flex items-center gap-1.5">
-                        <Building2 size={14} className="text-gray-400" />
-                        {unit.property_name}
+                        <Building2 size={14} className="text-gray-400" /> {unit.property_name}
                       </div>
                     </td>
                     <td className="px-6 py-4 text-gray-600">KES {(unit.rent ?? 0).toLocaleString()}</td>
-                    <td className="px-6 py-4 text-gray-600">KES {(unit.garbage_fee ?? 0).toLocaleString()}</td>    
+                    <td className="px-6 py-4 text-gray-600">KES {(unit.garbage_fee ?? 0).toLocaleString()}</td>
                     <td className="px-6 py-4">
                       <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${STATUS_STYLES[unit.status]}`}>
                         {unit.status.replace("_", " ")}
@@ -107,10 +114,10 @@ export default function UnitsPage() {
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center justify-end gap-2">
-                        <button className="text-gray-400 hover:text-blue-600 p-1.5">
+                        <button onClick={() => setEditingUnit(unit)} className="text-gray-400 hover:text-blue-600 p-1.5">
                           <Pencil size={15} />
                         </button>
-                        <button onClick={() => handleDelete(unit.id)} className="text-gray-400 hover:text-red-600 p-1.5">
+                        <button onClick={() => setDeletingUnit(unit)} className="text-gray-400 hover:text-red-600 p-1.5">
                           <Trash2 size={15} />
                         </button>
                       </div>
@@ -122,6 +129,110 @@ export default function UnitsPage() {
           </div>
         )}
       </main>
+
+      {editingUnit && (
+        <EditUnitModal
+          unit={editingUnit}
+          onClose={() => setEditingUnit(null)}
+          onDone={() => { setEditingUnit(null); loadData(); showToast("Unit updated successfully"); }}
+        />
+      )}
+
+      {deletingUnit && (
+        <ConfirmModal
+          title="Delete Unit"
+          message={`Are you sure you want to delete house number "${deletingUnit.house_number}"? This can't be undone.`}
+          confirmLabel="Delete"
+          onConfirm={confirmDelete}
+          onCancel={() => setDeletingUnit(null)}
+        />
+      )}
+
+      {toast && <Toast message={toast.message} type={toast.type} onClose={clearToast} />}
+    </div>
+  );
+}
+
+function EditUnitModal({ unit, onClose, onDone }: { unit: UnitDetailed; onClose: () => void; onDone: () => void }) {
+  const [houseNumber, setHouseNumber] = useState(unit.house_number);
+  const [rent, setRent] = useState(unit.rent.toString());
+  const [garbageFee, setGarbageFee] = useState((unit.garbage_fee ?? 0).toString());
+  const [depositAmount, setDepositAmount] = useState((unit.deposit_amount ?? 0).toString());
+  const [status, setStatus] = useState(unit.status);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+    setError(null);
+    try {
+      await apiFetch(`/units/${unit.id}`, {
+        method: "PUT",
+        body: JSON.stringify({
+          house_number: houseNumber,
+          rent: Number(rent),
+          garbage_fee: Number(garbageFee),
+          deposit_amount: Number(depositAmount),
+          status,
+        }),
+      });
+      onDone();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update unit");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
+      <div className="bg-white rounded-2xl p-6 w-full max-w-md">
+        <div className="flex items-center justify-between mb-5">
+          <h3 className="font-bold text-gray-900">Edit Unit — {unit.property_name}</h3>
+          <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
+        </div>
+        {error && <div className="bg-red-50 text-red-600 text-sm rounded-lg px-4 py-2.5 mb-4">{error}</div>}
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">House Number</label>
+              <input type="text" required value={houseNumber} onChange={(e) => setHouseNumber(e.target.value)}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Status</label>
+              <select value={status} onChange={(e) => setStatus(e.target.value as UnitDetailed["status"])}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white">
+                <option value="vacant">Vacant</option>
+                <option value="occupied">Occupied</option>
+                <option value="under_maintenance">Under Maintenance</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Rent (KES)</label>
+              <input type="number" min={0} required value={rent} onChange={(e) => setRent(e.target.value)}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Garbage Fee (KES)</label>
+              <input type="number" min={0} value={garbageFee} onChange={(e) => setGarbageFee(e.target.value)}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
+            </div>
+            <div className="col-span-2">
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Deposit Amount (KES)</label>
+              <input type="number" min={0} value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
+            </div>
+          </div>
+          <div className="flex gap-3 pt-2">
+            <button type="submit" disabled={submitting} className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-medium rounded-lg px-5 py-2.5">
+              {submitting ? "Saving..." : "Save Changes"}
+            </button>
+            <button type="button" onClick={onClose} className="text-gray-500 text-sm font-medium px-5 py-2.5">Cancel</button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }

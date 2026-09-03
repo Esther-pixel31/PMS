@@ -18,6 +18,7 @@ export default function NewPropertyPage() {
   const [numBedrooms, setNumBedrooms] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [waterRate, setWaterRate] = useState("130");
 
   useEffect(() => {
     apiFetch<Location[]>("/locations/").then(setLocations).catch(() => {});
@@ -38,6 +39,7 @@ export default function NewPropertyPage() {
           location_id: locationId,
           number_of_rooms: Number(numberOfRooms),
           num_of_bedrooms: Number(numBedrooms),
+          water_rate_per_unit: Number(waterRate),
         }),
       });
       router.push("/properties");
@@ -129,6 +131,21 @@ export default function NewPropertyPage() {
                     className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Rate (KES/unit)</label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={waterRate}
+                  onChange={(e) => setWaterRate(e.target.value)}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                />
+                <p className="text-xs text-gray-400 mt-1">
+                  Auto-filled from this property's water rate — adjust here only if this specific reading uses a different rate.
+                </p>
               </div>
 
               <div className="flex gap-3 pt-2">

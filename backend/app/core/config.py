@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     smtp_password: str | None = None
     smtp_from_email: str | None = None
     smtp_use_tls: bool = True
-    
+
     mpesa_consumer_key: str | None = None
     mpesa_consumer_secret: str | None = None
     mpesa_shortcode: str | None = None
@@ -23,8 +23,18 @@ class Settings(BaseSettings):
     mpesa_callback_url: str | None = None
     mpesa_env: str = "sandbox"
 
-    google_client_id: str | None = None    
+    google_client_id: str | None = None
     google_client_secret: str | None = None
+
+    africastalking_username: str | None = None
+    africastalking_api_key: str | None = None
+
+    twilio_account_sid: str | None = None
+    twilio_auth_token: str | None = None
+    twilio_whatsapp_number: str | None = None
+    twilio_sms_number: str | None = None
+
+    public_base_url: str | None = None
 
     class Config:
         env_file = ".env"

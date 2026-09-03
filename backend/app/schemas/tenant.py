@@ -23,7 +23,7 @@ class TenantUpdate(BaseModel):
 
 
 class TenantRead(TenantBase, ReadSchema):
-    pass
+    is_archived: bool
 
 
 class TenantReadDetailed(TenantRead):

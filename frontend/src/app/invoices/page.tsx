@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, Receipt, Download, Trash2 } from "lucide-react";
+import { Plus, Receipt, Download, Trash2, MessageCircle, Smartphone } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
@@ -25,17 +25,20 @@ export default function InvoicesPage() {
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [messagingStatus, setMessagingStatus] = useState({ whatsapp_enabled: false, sms_enabled: false });
 
   useEffect(() => {
     Promise.all([
       apiFetch<Invoice[]>("/invoices/"),
       apiFetch<Lease[]>("/leases/"),
       apiFetch<Tenant[]>("/tenants/"),
+      apiFetch<{ whatsapp_enabled: boolean; sms_enabled: boolean }>("/invoices/messaging-status"),
     ])
-      .then(([i, l, t]) => {
+      .then(([i, l, t, status]) => {
         setInvoices(i);
         setLeases(l);
         setTenants(t);
+        setMessagingStatus(status);
       })
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load invoices"))
       .finally(() => setLoading(false));
@@ -60,6 +63,24 @@ export default function InvoicesPage() {
     a.click();
     URL.revokeObjectURL(url);
   }
+
+  async function handleSendWhatsApp(id: string) {
+    try {
+      await apiFetch(`/invoices/${id}/send-whatsapp`, { method: "POST" });
+      alert("Invoice sent via WhatsApp");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to send via WhatsApp");
+    }
+}
+
+async function handleSendSms(id: string) {
+    try {
+      await apiFetch(`/invoices/${id}/send-sms`, { method: "POST" });
+      alert("Invoice sent via SMS");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to send via SMS");
+    }
+}
 
   async function handleDelete(id: string, invoiceNumber: string) {
     if (!confirm(`Delete invoice ${invoiceNumber}? This can't be undone.`)) return;
@@ -139,6 +160,16 @@ export default function InvoicesPage() {
                         >
                           <Download size={15} />
                         </button>
+                        {messagingStatus.whatsapp_enabled && (
+                          <button onClick={() => handleSendWhatsApp(inv.id)} className="text-gray-400 hover:text-green-600 p-1.5" title="Send via WhatsApp">
+                            <MessageCircle size={15} />
+                          </button>
+                        )}
+                        {messagingStatus.sms_enabled && (
+                          <button onClick={() => handleSendSms(inv.id)} className="text-gray-400 hover:text-blue-600 p-1.5" title="Send via SMS">
+                            <Smartphone size={15} />
+                          </button>
+                        )}
                         <button
                           onClick={() => handleDelete(inv.id, inv.invoice_number)}
                           className="text-gray-400 hover:text-red-600 p-1.5"

@@ -7,7 +7,7 @@ import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
 import { apiFetch } from "@/lib/api";
-import type { Property, UnitDetailed, WaterReading } from "@/lib/types";
+import type { Property, UnitDetailed, WaterReading, Lease, Tenant } from "@/lib/types";
 
 export default function NewWaterReadingPage() {
   const router = useRouter();
@@ -24,6 +24,7 @@ export default function NewWaterReadingPage() {
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [tenantName, setTenantName] = useState<string | null>(null);
 
   useEffect(() => {
     apiFetch<Property[]>("/properties/")
@@ -61,6 +62,26 @@ export default function NewWaterReadingPage() {
         }
       })
       .catch((err) => setLoadError(err instanceof Error ? err.message : "Failed to check reading history"));
+  }, [unitId]);
+
+  useEffect(() => {
+    if (!unitId) {
+      setTenantName(null);
+      return;
+    }
+    apiFetch<Lease[]>(`/leases/?unit_id=${unitId}`)
+      .then((leases) => {
+        const active = leases.find((l) => l.status === "active");
+        if (!active) {
+          setTenantName(null);
+          return;
+        }
+        apiFetch<Tenant[]>("/tenants/").then((tenants) => {
+          const tenant = tenants.find((t) => t.id === active.tenant_id);
+          setTenantName(tenant?.full_name || null);
+        });
+      })
+      .catch(() => setTenantName(null));
   }, [unitId]);
 
   const effectivePreviousReading = isFirstReading
@@ -156,6 +177,15 @@ export default function NewWaterReadingPage() {
                   </select>
                 </div>
               </div>
+
+              {unitId && (
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Tenant</label>
+                  <div className="w-full border border-gray-200 bg-gray-50 rounded-lg px-3 py-2.5 text-sm text-gray-600">
+                    {tenantName || "No active tenant in this unit"}
+                  </div>
+                </div>
+              )}
 
               {/* Previous Reading - ALWAYS visible once a unit is selected */}
               {unitId && isFirstReading !== null && (

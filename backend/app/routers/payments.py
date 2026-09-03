@@ -8,7 +8,7 @@ from app.models.invoice import Invoice, InvoiceStatus
 from app.models.lease import Lease
 from app.models.unit import Unit
 from app.models.property import Property
-from app.schemas.payment import PaymentCreate, PaymentUpdate, PaymentRead, InvoiceForPaymentDropdown
+from app.schemas.payment import PaymentCreate, PaymentUpdate, PaymentRead, InvoiceForPaymentDropdown, PaymentReadDetailed
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -71,6 +71,18 @@ def list_payments(db: DbSession, org: CurrentOrg, invoice_id: uuid.UUID | None =
         query = query.filter(Payment.invoice_id == invoice_id)
     return query.order_by(Payment.payment_date.desc()).all()
 
+@router.get("/detailed", response_model=list[PaymentReadDetailed])
+def list_payments_detailed(db: DbSession, org: CurrentOrg):
+    payments = _org_scoped_payment_query(db, org.id).order_by(Payment.payment_date.desc()).all()
+    return [
+        PaymentReadDetailed(
+            **PaymentRead.model_validate(p).model_dump(),
+            tenant_name=p.invoice.lease.tenant.full_name,
+            house_number=p.invoice.lease.unit.house_number,
+            property_name=p.invoice.lease.unit.property.name,
+        )
+        for p in payments
+    ]
 
 @router.get("/{payment_id}", response_model=PaymentRead)
 def get_payment(payment_id: uuid.UUID, db: DbSession, org: CurrentOrg):

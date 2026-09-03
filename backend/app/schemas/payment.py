@@ -29,6 +29,13 @@ class PaymentRead(ReadSchema):
     reference: str | None
 
 
+class PaymentReadDetailed(PaymentRead):
+    """Same as PaymentRead but with tenant/house/property context - for list views."""
+    tenant_name: str
+    house_number: str
+    property_name: str
+
+
 class InvoiceForPaymentDropdown(BaseModel):
     """What the invoice-number dropdown needs: enough to identify it and show the tenant."""
     id: uuid.UUID
