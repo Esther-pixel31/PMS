@@ -12,11 +12,21 @@ import PropertiesByLocation from "@/components/PropertiesByLocation";
 import { apiFetch } from "@/lib/api";
 import { getUserName } from "@/lib/auth";
 import type { DashboardSummary } from "@/lib/types";
+import OnboardingTour from "@/components/OnboardingTour";
 
 export default function DashboardPage() {
   const [data, setData] = useState<DashboardSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [userName, setUserName] = useState("");
+  const [showTour, setShowTour] = useState(false);
+
+  useEffect(() => {
+  apiFetch<{ has_completed_onboarding: boolean }>("/auth/me")
+    .then((me) => {
+      if (!me.has_completed_onboarding) setShowTour(true);
+    })
+    .catch(() => {});
+}, []);
 
   useEffect(() => {
     setUserName(getUserName());
@@ -63,6 +73,7 @@ export default function DashboardPage() {
           </>
         )}
       </main>
+      {showTour && <OnboardingTour onComplete={() => setShowTour(false)} />}
     </div>
   );
 }

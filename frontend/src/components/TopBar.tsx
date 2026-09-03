@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Search, Bell, ChevronDown, User as UserIcon, X } from "lucide-react";
 import { clearToken, getUserName } from "@/lib/auth";
 import { apiFetch } from "@/lib/api";
+import Link from "next/link";
 
 interface Notification {
   id: string;
@@ -231,6 +232,13 @@ export default function TopBar() {
           </button>
           {menuOpen && (
             <div className="absolute right-0 mt-2 w-40 bg-white border border-gray-100 rounded-lg shadow-lg py-1 z-50">
+              <Link
+                href="/settings"
+                onClick={() => setMenuOpen(false)}
+                className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"
+              >
+                Settings
+              </Link>
               <button
                 onClick={handleLogout}
                 className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-50"

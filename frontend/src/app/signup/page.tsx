@@ -147,6 +147,9 @@ export default function SignupPage() {
                 placeholder="At least 8 characters"
                 className="w-full outline-none text-sm text-gray-800 placeholder:text-gray-400"
               />
+              <p className="text-xs text-gray-400 mt-1">
+                At least 8 characters, one uppercase letter, and one number.
+              </p>
               <button type="button" onClick={() => setShowPassword((s) => !s)} className="text-gray-400">
                 {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
               </button>

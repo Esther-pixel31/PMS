@@ -67,12 +67,21 @@ export interface Organization {
 
 export type UnitStatus = "vacant" | "occupied" | "under_maintenance";
 
+export type UnitType = "bedsitter" | "studio" | "one_bedroom" | "two_bedroom" | "three_bedroom" | "four_plus_bedroom";
+
 export interface Unit {
   id: string;
   house_number: string;
+  unit_type: UnitType | null;
   rent: number;
   garbage_fee: number;
   deposit_amount: number;
+  penalty_fee_per_day: number;
+  parking_fee: number;
+  security_fee: number;
+  internet_fee: number;
+  other_recurring_fee: number;
+  other_recurring_description: string | null;
   status: UnitStatus;
   property_id: string;
 }

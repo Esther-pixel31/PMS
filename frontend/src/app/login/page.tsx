@@ -17,6 +17,11 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [step, setStep] = useState<"credentials" | "otp">("credentials");
+  const [otpCode, setOtpCode] = useState("");
+  const [pendingEmail, setPendingEmail] = useState("");
+  const [resending, setResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -24,25 +29,61 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const res = await apiFetch<{ access_token: string }>("/auth/login", {
+      const res = await apiFetch<{ otp_required: boolean; email?: string }>("/auth/login", {
         method: "POST",
         body: JSON.stringify({ email, password }),
       });
-      setToken(res.access_token);
-
-      const me = await apiFetch<{ full_name: string; is_platform_admin: boolean }>("/auth/me");
-      setUserName(me.full_name);
-      setPlatformAdmin(me.is_platform_admin);
-
-      router.push(me.is_platform_admin ? "/admin/dashboard" : "/dashboard");
+      if (res.otp_required) {
+        setPendingEmail(res.email || email);
+        setStep("otp");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
       setLoading(false);
     }
-  }
+}
 
-  async function handleGoogleToken(idToken: string) {
+async function handleVerifyOtp(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await apiFetch<{ access_token: string }>("/auth/verify-otp", {
+        method: "POST",
+        body: JSON.stringify({ email: pendingEmail, otp_code: otpCode }),
+      });
+      setToken(res.access_token);
+      const me = await apiFetch<{ full_name: string; is_platform_admin: boolean }>("/auth/me");
+      setUserName(me.full_name);
+      setPlatformAdmin(me.is_platform_admin);
+      router.push(me.is_platform_admin ? "/admin/dashboard" : "/dashboard");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Verification failed");
+    } finally {
+      setLoading(false);
+    }
+}
+
+async function handleResendOtp() {
+    setResending(true);
+    setResendMessage(null);
+    setError(null);
+    try {
+      await apiFetch("/auth/resend-otp", {
+        method: "POST",
+        body: JSON.stringify({ email: pendingEmail }),
+      });
+      setResendMessage("A new code has been sent.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to resend code");
+    } finally {
+      setResending(false);
+    }
+}
+
+// UNCHANGED — exactly as you had it, Google Sign-In needs no OTP step
+async function handleGoogleToken(idToken: string) {
     setError(null);
     setLoading(true);
     try {
@@ -62,8 +103,7 @@ export default function LoginPage() {
     } finally {
       setLoading(false);
     }
-  }
-
+}
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
       <div className="w-full max-w-sm">

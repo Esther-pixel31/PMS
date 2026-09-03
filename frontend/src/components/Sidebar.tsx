@@ -26,14 +26,16 @@ interface NavItem {
   href?: string;
   icon: typeof LayoutDashboard;
   children?: { label: string; href: string }[];
+  tourId?: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Organisation", href: "/organisation", icon: Users2 },
+  { label: "Organisation", href: "/organisation", icon: Users2, tourId: "organisation" },
   {
     label: "Property",
     icon: Building2,
+    tourId: "property",
     children: [
       { label: "New Property", href: "/properties/new" },
       { label: "View Properties", href: "/properties" },
@@ -42,6 +44,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     label: "Units",
     icon: Grid3x3,
+    tourId: "units",
     children: [
       { label: "New Unit", href: "/units/new" },
       { label: "View Units", href: "/units" },
@@ -50,6 +53,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     label: "Tenants",
     icon: User,
+    tourId: "tenants",
     children: [
       { label: "New Tenant", href: "/tenants/new" },
       { label: "View Tenants", href: "/tenants" },
@@ -58,61 +62,69 @@ const NAV_ITEMS: NavItem[] = [
   {
     label: "Water Readings",
     icon: Droplet,
+    tourId: "water-readings",
     children: [
       { label: "New Reading", href: "/water-readings/new" },
       { label: "View Readings", href: "/water-readings" },
     ],
   },
   {
-  label: "Lease",
-  icon: FileText,
-  children: [
-    { label: "Relocate Tenant", href: "/leases/new" },
-    { label: "View Leases", href: "/leases" },
+    label: "Lease",
+    icon: FileText,
+    tourId: "lease",
+    children: [
+      { label: "Relocate Tenant", href: "/leases/new" },
+      { label: "View Leases", href: "/leases" },
     ],
   },
   {
-  label: "Invoices",
-  icon: FileText,
-  children: [
-    { label: "Generate Invoices", href: "/invoices/generate" },
-    { label: "View Invoices", href: "/invoices" },
+    label: "Invoices",
+    icon: FileText,
+    tourId: "invoices",
+    children: [
+      { label: "Generate Invoices", href: "/invoices/generate" },
+      { label: "View Invoices", href: "/invoices" },
     ],
   },
   {
     label: "Payments",
     icon: DoorOpen,
+    tourId: "payments",
     children: [
       { label: "Record Payment", href: "/payments/new" },
       { label: "View Payments", href: "/payments" },
     ],
   },
   {
-  label: "Reports",
-  icon: BarChart3,
-  children: [
-    { label: "Generate Report", href: "/reports/new" },
-    { label: "View Reports", href: "/reports" },
-  ],
+    label: "Reports",
+    icon: BarChart3,
+    tourId: "reports",
+    children: [
+      { label: "Generate Report", href: "/reports/new" },
+      { label: "View Reports", href: "/reports" },
+    ],
   },
   {
-  label: "Expenses",
-  icon: Receipt,
-  children: [
-    { label: "New Expense", href: "/expenses/new" },
-    { label: "View Expenses", href: "/expenses" },
-  ],
-},
-{ label: "Statements", href: "/statements", icon: FileBarChart },
+    label: "Expenses",
+    icon: Receipt,
+    tourId: "expenses",
+    children: [
+      { label: "New Expense", href: "/expenses/new" },
+      { label: "View Expenses", href: "/expenses" },
+    ],
+  },
+  { label: "Statements", href: "/statements", icon: FileBarChart, tourId: "statements" },
   {
     label: "Location",
     icon: MapPin,
+    tourId: "location",
     children: [
       { label: "New Location", href: "/locations/new" },
       { label: "View Locations", href: "/locations" },
     ],
   },
-  { label: "Support", href: "/support", icon: LifeBuoy },
+  { label: "Support", href: "/support", icon: LifeBuoy, tourId: "support" },
+  
 ];
 
 export default function Sidebar() {
@@ -144,6 +156,7 @@ export default function Sidebar() {
               <Link
                 key={item.label}
                 href={item.href!}
+                data-tour={item.tourId}
                 className={`flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                   active
                     ? "bg-blue-500/90 text-white shadow-sm"
@@ -164,6 +177,7 @@ export default function Sidebar() {
             <div key={item.label}>
               <button
                 onClick={() => setOpenLabel(isOpen ? null : item.label)}
+                data-tour={item.tourId}
                 className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
                   hasActiveChild
                     ? "bg-blue-500/20 text-white"
