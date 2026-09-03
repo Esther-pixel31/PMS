@@ -17,6 +17,7 @@ from app.models.platform_setting import PlatformSetting
 from app.models.mpesa_transaction import MpesaTransaction
 from app.models.electricity_reading import ElectricityReading
 from app.models.support_ticket import SupportTicket, SupportTicketReply
+from app.models.notification import Notification    
 
 __all__ = [
     "Organization",
@@ -38,5 +39,7 @@ __all__ = [
     'MpesaTransaction',
     'SupportTicket',
     'SupportTicketReply',
-    'ElectricityReading'
+    'ElectricityReading',
+    'Notification'
+
 ]

@@ -52,7 +52,7 @@ export default function NewUnitPage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs
         items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Units", href: "/units" }, { label: "New Unit" }]}
         left={<PageGreeting />}

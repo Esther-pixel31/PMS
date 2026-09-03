@@ -57,5 +57,8 @@ def reply_to_ticket(ticket_id: uuid.UUID, payload: ReplyCreate, db: DbSession, o
     if ticket.status == "resolved":
         ticket.status = "open"  # landlord replying reopens a resolved ticket
     db.commit()
+    notify(db, ticket.organization_id, "Support Reply",
+       f"Support replied to your ticket: {ticket.subject}",
+       link=f"/support/{ticket.id}")
     db.refresh(reply)
     return reply

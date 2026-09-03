@@ -9,6 +9,7 @@ from app.models.lease import Lease
 from app.models.unit import Unit
 from app.models.property import Property
 from app.schemas.payment import PaymentCreate, PaymentUpdate, PaymentRead, InvoiceForPaymentDropdown, PaymentReadDetailed
+from app.core.notifications import notify
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -123,6 +124,9 @@ def create_payment(payload: PaymentCreate, db: DbSession, org: CurrentOrg):
     _refresh_invoice_status(invoice)
 
     db.commit()
+    notify(db, org.id, "Payment Received",
+       f"KES {payload.amount:,.2f} received from {invoice.lease.tenant.full_name}",
+       link="/payments")
     db.refresh(payment)
     return payment
 

@@ -1,0 +1,13 @@
+{
+	# For local testing without a real domain, use Caddy's internal CA (self-signed)
+	local_certs
+}
+
+localhost {
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

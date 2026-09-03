@@ -95,7 +95,7 @@ export default function RelocateTenantPage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs
         items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Lease", href: "/leases" }, { label: "Relocate Tenant" }]}
         left={<PageGreeting />}

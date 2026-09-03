@@ -45,7 +45,7 @@ export default function LocationsPage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Location" }]} left={<PageGreeting />} />
 
       <main className="px-8 pb-8 pt-2">

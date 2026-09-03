@@ -65,7 +65,7 @@ export default function OrganisationPage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Organisation" }]} left={<PageGreeting />} />
 
       <main className="px-8 pb-8 pt-2">

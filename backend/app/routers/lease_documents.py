@@ -41,11 +41,16 @@ async def upload_lease_document(
 ):
     _get_org_lease(lease_id, db, org.id)
 
-    file_bytes = await file.read()
-    file_path = save_document(file_bytes, file.filename)
+    if file.content_type != "application/pdf":
+        raise HTTPException(status_code=400, detail="Only PDF files are allowed")
 
-    doc = LeaseDocument(lease_id=lease_id, file_name=file.filename, file_path=file_path, document_type=document_type)
-    return save(db, doc)
+    MAX_SIZE = 10 * 1024 * 1024  # 10 MB
+    file_bytes = await file.read()
+    if len(file_bytes) > MAX_SIZE:
+        raise HTTPException(status_code=400, detail="File too large - maximum 10 MB")
+
+    file_path = save_document(file_bytes, file.filename)
+    ...
 
 
 @router.get("/{lease_id}/documents/{document_id}/download")

@@ -51,7 +51,7 @@ export default function NewPaymentPage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs
         items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Payments", href: "/payments" }, { label: "Record Payment" }]}
         left={<PageGreeting />}

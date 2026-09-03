@@ -6,7 +6,10 @@ import { Plus, Receipt, Trash2, Pencil, Building2, X } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
+import ConfirmModal from "@/components/ConfirmModal";
+import Toast from "@/components/Toast";
 import { apiFetch } from "@/lib/api";
+import { useToast } from "@/lib/useToast";
 import type { Expense, Property } from "@/lib/types";
 
 const CATEGORIES = ["Repairs", "Maintenance", "Utilities", "Cleaning", "Security", "Other"];
@@ -17,6 +20,8 @@ export default function ExpensesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
+  const { toast, showToast, clearToast } = useToast();
 
   function loadData() {
     setLoading(true);
@@ -37,13 +42,16 @@ export default function ExpensesPage() {
     return properties.find((p) => p.id === id)?.name || "-";
   }
 
-  async function handleDelete(id: string) {
-    if (!confirm("Delete this expense?")) return;
+  async function confirmDelete() {
+    if (!deletingExpense) return;
     try {
-      await apiFetch(`/expenses/${id}`, { method: "DELETE" });
-      loadData();
+      await apiFetch(`/expenses/${deletingExpense.id}`, { method: "DELETE" });
+      setExpenses((prev) => prev.filter((e) => e.id !== deletingExpense.id));
+      showToast("Expense deleted successfully");
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Failed to delete expense");
+      showToast(err instanceof Error ? err.message : "Failed to delete expense", "error");
+    } finally {
+      setDeletingExpense(null);
     }
   }
 
@@ -51,7 +59,7 @@ export default function ExpensesPage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Expenses" }]} left={<PageGreeting />} />
 
       <main className="px-8 pb-8 pt-2">
@@ -109,7 +117,7 @@ export default function ExpensesPage() {
                         <button onClick={() => setEditingExpense(e)} className="text-gray-400 hover:text-blue-600 p-1.5">
                           <Pencil size={15} />
                         </button>
-                        <button onClick={() => handleDelete(e.id)} className="text-gray-400 hover:text-red-600 p-1.5">
+                        <button onClick={() => setDeletingExpense(e)} className="text-gray-400 hover:text-red-600 p-1.5">
                           <Trash2 size={15} />
                         </button>
                       </div>
@@ -127,9 +135,21 @@ export default function ExpensesPage() {
           expense={editingExpense}
           properties={properties}
           onClose={() => setEditingExpense(null)}
-          onDone={() => { setEditingExpense(null); loadData(); }}
+          onDone={() => { setEditingExpense(null); loadData(); showToast("Expense updated successfully"); }}
         />
       )}
+
+      {deletingExpense && (
+        <ConfirmModal
+          title="Delete Expense"
+          message={`Delete this KES ${deletingExpense.amount.toLocaleString()} expense? This can't be undone.`}
+          confirmLabel="Delete"
+          onConfirm={confirmDelete}
+          onCancel={() => setDeletingExpense(null)}
+        />
+      )}
+
+      {toast && <Toast message={toast.message} type={toast.type} onClose={clearToast} />}
     </div>
   );
 }

@@ -56,7 +56,7 @@ export default function NewReportPage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs
         items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Reports", href: "/reports" }, { label: "New Report" }]}
         left={<PageGreeting />}

@@ -80,7 +80,7 @@ export default function StatementsPage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Statements" }]} left={<PageGreeting />} />
 
       <main className="px-8 pb-8 pt-2 max-w-3xl">

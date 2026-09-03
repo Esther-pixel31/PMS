@@ -52,7 +52,7 @@ export default function NewPropertyPage() {
 
   return (
     <div>
-        <TopBar notificationCount={3} />
+        <TopBar />
         <Breadcrumbs
             items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Property", href: "/properties" }, { label: "New Property" }]}
             left={<PageGreeting />}

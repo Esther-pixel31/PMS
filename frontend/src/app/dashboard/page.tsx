@@ -27,7 +27,7 @@ export default function DashboardPage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs
         items={[{ label: "Dashboard" }]}
         left={

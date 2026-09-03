@@ -85,7 +85,7 @@ export default function NewTenantPage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs
         items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Tenants", href: "/tenants" }, { label: "New Tenant" }]}
         left={<PageGreeting />}

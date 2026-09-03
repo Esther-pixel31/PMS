@@ -55,7 +55,7 @@ export default function TicketDetailPage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Support", href: "/support" }, { label: "Ticket" }]} left={<PageGreeting />} />
 
       <main className="px-8 pb-8 pt-2 max-w-3xl">

@@ -32,7 +32,7 @@ export default function WaterReadingsPage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Water Readings" }]} left={<PageGreeting />} />
 
       <main className="px-8 pb-8 pt-2">

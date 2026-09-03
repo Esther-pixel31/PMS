@@ -51,7 +51,7 @@ export default function NewExpensePage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs
         items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Expenses", href: "/expenses" }, { label: "New Expense" }]}
         left={<PageGreeting />}

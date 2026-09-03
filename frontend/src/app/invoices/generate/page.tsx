@@ -84,7 +84,7 @@ export default function GenerateInvoicesPage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs
         items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Invoices", href: "/invoices" }, { label: "Generate Invoices" }]}
         left={<PageGreeting />}

@@ -70,7 +70,7 @@ export default function NewInvoicePage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs
         items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Invoices", href: "/invoices" }, { label: "New Invoice" }]}
         left={<PageGreeting />}

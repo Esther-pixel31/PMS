@@ -1,5 +1,6 @@
 import os
 from io import BytesIO
+from reportlab.lib import styles
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
 from reportlab.lib.units import mm
@@ -7,6 +8,7 @@ from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, 
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.enums import TA_RIGHT, TA_CENTER, TA_LEFT
 from reportlab.graphics.shapes import Drawing, Line
+from sqlalchemy import table
 
 from app.services.invoice_pdf import (
     BLUE, GREEN, DARK_TEXT, BORDER_GREY,
@@ -19,6 +21,8 @@ RED_HEX = "#c0392b"
 RED = colors.HexColor(RED_HEX)
 LIGHT_GREEN_BG = colors.HexColor("#e8f5ea")
 LIGHT_GREY_BG = colors.HexColor("#f2f4f7")
+LIGHT_BLUE_BG = colors.HexColor("#e8f0fb")
+LIGHT_RED_BG = colors.HexColor("#fdeaea")
 AMBER_BG = colors.HexColor("#fdf3e0")
 AMBER_TEXT = colors.HexColor("#a5690a")
 
@@ -82,8 +86,9 @@ def _status_pill(text, styles):
 
 def _header(elements, styles, title, subtitle, org):
     title_style = ParagraphStyle("Title", parent=styles["Heading1"], fontSize=26, textColor=BLUE,
-                                  fontName="Helvetica-Bold", leading=30)
-    subtitle_style = ParagraphStyle("Subtitle", parent=styles["Normal"], fontSize=10, textColor=colors.grey)
+                              fontName="Helvetica-Bold", leading=30, alignment=TA_CENTER)
+    subtitle_style = ParagraphStyle("Subtitle", parent=styles["Normal"], fontSize=10, textColor=DARK_TEXT,
+                                 alignment=TA_CENTER)
     org_name_style = ParagraphStyle("OrgName", parent=styles["Normal"], fontSize=12, alignment=TA_RIGHT,
                                      textColor=BLUE, fontName="Helvetica-Bold")
     org_line_style = ParagraphStyle("OrgLine", parent=styles["Normal"], fontSize=9, alignment=TA_RIGHT,
@@ -116,10 +121,14 @@ def _header(elements, styles, title, subtitle, org):
     elements.append(Spacer(1, 5 * mm))
 
     # thick blue-green rule under the header, echoing the wave accent
-    rule = Table([[""]], colWidths=[PAGE_W * 0.7, PAGE_W * 0.3], rowHeights=[2.5])
+    rule = Table([[""]], colWidths=[SAFE_W * 0.75, SAFE_W * 0.25], rowHeights=[2.5])
     rule.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (0, 0), BLUE),
         ("BACKGROUND", (1, 0), (1, 0), GREEN),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
     ]))
     elements.append(rule)
     elements.append(Spacer(1, 9 * mm))
@@ -132,10 +141,10 @@ def _section_heading(text, styles):
     badge = IconBadge("users", diameter=8 * mm, bg_color=BLUE)
     row = Table([[badge, Paragraph(text.upper(), text_style)]], colWidths=[10 * mm, None])
     row.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 0),
-        ("TOPPADDING", (0, 0), (-1, -1), 0),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+    ("LINEAFTER", (0, 0), (-2, 0), 0.5, colors.HexColor("#dddddd")),
+    ("TOPPADDING", (0, 0), (-1, -1), 6),
+    ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
     ]))
     return row
 
@@ -160,25 +169,31 @@ def _summary_box(items, styles):
 
     row = Table([cells], colWidths=[col_w] * len(items))
     row.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("LINEAFTER", (0, 0), (-2, 0), 0.5, colors.HexColor("#dddddd")),
-        ("TOPPADDING", (0, 0), (-1, -1), 10),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+    ("LINEAFTER", (0, 0), (-2, 0), 0.5, colors.HexColor("#dddddd")),
+    ("TOPPADDING", (0, 0), (-1, -1), 6),      # was 10
+    ("BOTTOMPADDING", (0, 0), (-1, -1), 6),   # was 10
     ]))
     return RoundedBox(row, border_color=GREEN, border_width=1.3)
 
 
 def _stat_card(icon_key, label, amount, color_hex, styles):
     color = colors.HexColor(color_hex)
-    label_style = ParagraphStyle("StatLabel", parent=styles["Normal"], fontSize=8.5, textColor=color,
-                                  fontName="Helvetica-Bold")
-    amount_style = ParagraphStyle("StatAmount", parent=styles["Normal"], fontSize=17, textColor=DARK_TEXT if color_hex == BLUE_HEX else color,
-                                   fontName="Helvetica-Bold")
+    bg_color = {
+        BLUE_HEX: LIGHT_BLUE_BG,
+        GREEN_HEX: LIGHT_GREEN_BG,
+        RED_HEX: LIGHT_RED_BG,
+    }.get(color_hex, LIGHT_GREY_BG)
 
-    badge = IconBadge(icon_key, diameter=9 * mm, bg_color=color)
-    header_row = Table([[badge, Paragraph(label, label_style)]], colWidths=[11 * mm, None])
+    label_style = ParagraphStyle("StatLabel", parent=styles["Normal"], fontSize=7.5, textColor=color,
+                                  fontName="Helvetica-Bold", alignment=TA_CENTER)
+    amount_style = ParagraphStyle("StatAmount", parent=styles["Normal"], fontSize=13, textColor=DARK_TEXT if color_hex == BLUE_HEX else color,
+                                   fontName="Helvetica-Bold", alignment=TA_CENTER)
+
+    badge = IconBadge(icon_key, diameter=6.5 * mm, bg_color=color)
+    header_row = Table([[badge], [Spacer(1, 1 * mm)], [Paragraph(label, label_style)]], colWidths=[None])
     header_row.setStyle(TableStyle([
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
         ("LEFTPADDING", (0, 0), (-1, -1), 0),
         ("TOPPADDING", (0, 0), (-1, -1), 0),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
@@ -186,16 +201,19 @@ def _stat_card(icon_key, label, amount, color_hex, styles):
 
     card_w = SAFE_W / 3 - 6 * mm
     inner = Table(
-        [[header_row], [Spacer(1, 2 * mm)], [_dashed_line(card_w)], [Spacer(1, 3 * mm)],
+        [[header_row], [Spacer(1, 2 * mm)], [_dashed_line(card_w)], [Spacer(1, 2 * mm)],
          [Paragraph(f"KSh {amount:,.2f}", amount_style)]],
         colWidths=[card_w],
     )
     inner.setStyle(TableStyle([
-        ("TOPPADDING", (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("TOPPADDING", (0, 0), (-1, 0), 8),
+        ("BOTTOMPADDING", (0, -1), (-1, -1), 8),
     ]))
-    return RoundedBox(inner, border_color=color, border_width=1.3)
+    return RoundedBox(inner, border_color=color, border_width=1.3, fill_color=bg_color)
 
 
 def _stat_row(elements, styles, invoiced, collected, outstanding):
@@ -229,17 +247,6 @@ def _footer(elements, styles, org, thanks_line, sub_line):
     box.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), LIGHT_GREY_BG), ("TOPPADDING", (0, 0), (-1, -1), 10),
                               ("BOTTOMPADDING", (0, 0), (-1, -1), 10)]))
     elements.append(box)
-    elements.append(Spacer(1, 6 * mm))
-
-    bottom_bar_style = ParagraphStyle("BottomBar", parent=styles["Normal"], fontSize=9, textColor=colors.white,
-                                       alignment=TA_CENTER)
-    bar = Table([[Paragraph(f"Generated by <b>{org.name}</b>", bottom_bar_style)]], colWidths=[PAGE_W])
-    bar.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), BLUE),
-        ("TOPPADDING", (0, 0), (-1, -1), 6),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-    ]))
-    elements.append(bar)
 
 
 def generate_property_report_pdf(report, org) -> BytesIO:
@@ -281,7 +288,8 @@ def generate_property_report_pdf(report, org) -> BytesIO:
     table = Table(rows, colWidths=col_widths)
     table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), BLUE),
-        ("GRID", (0, 0), (-1, -1), 0.5, BORDER_GREY),
+        ("LINEBELOW", (0, 0), (-1, 0), 1, BLUE),
+        ("LINEBELOW", (0, 1), (-1, -2), 0.4, colors.HexColor("#e5e5e5")),
         ("TOPPADDING", (0, 0), (-1, -1), 6),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
     ]))
@@ -341,10 +349,10 @@ def generate_tenant_report_pdf(report, org) -> BytesIO:
     table = Table(rows, colWidths=col_widths)
     table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), BLUE),
-        ("GRID", (0, 0), (-1, -1), 0.5, BORDER_GREY),
-        ("TOPPADDING", (0, 0), (-1, -1), 5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LINEBELOW", (0, 0), (-1, 0), 1, BLUE),
+        ("LINEBELOW", (0, 1), (-1, -2), 0.4, colors.HexColor("#e5e5e5")),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
     ]))
     elements.append(RoundedBox(table, border_color=BLUE))
     elements.append(Spacer(1, 8 * mm))

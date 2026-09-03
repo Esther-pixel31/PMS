@@ -30,7 +30,7 @@ export default function NewLocationPage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs
         items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Location", href: "/locations" }, { label: "New Location" }]}
         left={<PageGreeting />}

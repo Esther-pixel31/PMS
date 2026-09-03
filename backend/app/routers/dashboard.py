@@ -14,6 +14,8 @@ from app.schemas.dashboard import (
     DashboardSummary, RevenuePoint, LeaseExpiryRow,
     PropertyLocationCount, RecentActivity,
 )
+from app.core.notifications import notify
+from datetime import date, timedelta
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -134,3 +136,18 @@ def get_dashboard_summary(db: DbSession, org: CurrentOrg):
         properties_by_location=properties_by_location,
         recent_activities=recent_activities,
     )
+
+def _check_and_notify_expiring_leases(db, org):
+    soon = date.today() + timedelta(days=30)
+    expiring = db.query(Lease).join(Unit).join(Property).filter(
+        Property.organization_id == org.id, Lease.status == "active",
+        Lease.end_date.isnot(None), Lease.end_date <= soon, Lease.end_date >= date.today(),
+    ).all()
+    for lease in expiring:
+        existing = db.query(Notification).filter(
+            Notification.organization_id == org.id,
+            Notification.message.like(f"%{lease.tenant.full_name}%lease ends%"),
+        ).first()
+        if not existing:
+            notify(db, org.id, "Lease Expiring Soon",
+                   f"{lease.tenant.full_name}'s lease ends on {lease.end_date}", link="/leases")

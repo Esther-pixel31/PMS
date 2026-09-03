@@ -119,7 +119,7 @@ export default function NewWaterReadingPage() {
 
   return (
     <div>
-      <TopBar notificationCount={3} />
+      <TopBar />
       <Breadcrumbs
         items={[
           { label: "Dashboard", href: "/dashboard" },
