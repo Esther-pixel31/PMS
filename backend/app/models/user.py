@@ -1,5 +1,5 @@
 import enum
-from sqlalchemy import Column, String, Enum, Boolean
+from sqlalchemy import Column, String, Enum, Boolean, DateTime
 from sqlalchemy.orm import relationship
 
 from app.core.database import Base
@@ -22,5 +22,10 @@ class User(Base, UUIDPkMixin, TimestampMixin, OrgScopedMixin):
     full_name = Column(String, nullable=False)
     role = Column(Enum(UserRole), default=UserRole.staff, nullable=False)
     is_platform_admin = Column(Boolean, default=False, nullable=False)
+    otp_code = Column(String, nullable=True)
+    otp_expires_at = Column(DateTime(timezone=True), nullable=True)
+    totp_secret = Column(String, nullable=True)
+    totp_enabled = Column(Boolean, nullable=False, default=False)
+    has_completed_onboarding = Column(Boolean, nullable=False, default=False)
 
     organization = relationship("Organization", back_populates="users")

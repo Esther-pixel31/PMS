@@ -18,3 +18,6 @@ requests==2.32.3
 google-auth==2.35.0
 africastalking==1.2.8
 slowapi==0.1.9
+pyotp==2.9.0
+qrcode==7.4.2
+Pillow==11.0.0

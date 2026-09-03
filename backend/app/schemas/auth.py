@@ -11,9 +11,11 @@ class RegisterRequest(BaseModel):
 
     @field_validator("password")
     @classmethod
-    def password_strength(cls, v):
+    def validate_password_strength(cls, v: str) -> str:
         if len(v) < 8:
             raise ValueError("Password must be at least 8 characters long")
+        if not any(c.isupper() for c in v):
+            raise ValueError("Password must contain at least one uppercase letter")
         if not any(c.isdigit() for c in v):
             raise ValueError("Password must contain at least one number")
         return v
@@ -23,6 +25,29 @@ class LoginRequest(BaseModel):
     email: EmailStr
     password: str
 
+class Setup2FAResponse(BaseModel):
+    qr_code_base64: str
+    secret: str  # shown as backup in case they can't scan
+
+
+class Confirm2FARequest(BaseModel):
+    code: str
+
+
+class VerifyTotpRequest(BaseModel):
+    email: str
+    code: str
+
+class LoginResponse(BaseModel):
+    otp_required: bool
+    totp_required: bool = False
+    email: str | None = None
+    access_token: str | None = None
+
+
+class VerifyOtpRequest(BaseModel):
+    email: str
+    otp_code: str
 
 class TokenResponse(BaseModel):
     access_token: str
@@ -37,4 +62,6 @@ class UserRead(BaseModel):
     email: str
     full_name: str
     role: UserRole
+    totp_enabled: bool
     is_platform_admin: bool
+    has_completed_onboarding: bool

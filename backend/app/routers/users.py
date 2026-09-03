@@ -3,6 +3,7 @@ from fastapi import APIRouter, HTTPException, Depends
 
 from app.core.database import DbSession, save
 from app.core.current_org import CurrentOrg
+from app.core.current_user import CurrentUser
 from app.core.current_user import require_role
 from app.core.security import hash_password
 from app.models.user import User, UserRole
@@ -35,6 +36,11 @@ def create_user(
     )
     return save(db, user)
 
+@router.patch("/me/complete-onboarding")
+def complete_onboarding(db: DbSession, user: CurrentUser):
+    user.has_completed_onboarding = True
+    db.commit()
+    return {"message": "Onboarding marked complete"}
 
 @router.delete("/{user_id}", status_code=204, dependencies=[Depends(require_role(UserRole.landlord))])
 def delete_user(user_id: uuid.UUID, db: DbSession, org: CurrentOrg):
