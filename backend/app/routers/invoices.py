@@ -9,7 +9,7 @@ from sqlalchemy import extract
 from app.core.database import DbSession, save
 from app.core.config import settings
 from app.core.current_org import CurrentOrg
-from app.models.invoice import Invoice
+from app.models.invoice import Invoice, InvoiceStatus
 from app.models.lease import Lease, LeaseStatus
 from app.models.unit import Unit
 from app.models.property import Property
@@ -19,6 +19,7 @@ from app.schemas.invoice import (
     BulkInvoiceGenerate, BulkInvoiceResult,
 
 )
+from app.models.payment import Payment
 
 #vfrom app.services.email_service import send_invoice_email # disabled for now 
 from app.schemas.invoice import BulkEmailResult
@@ -211,6 +212,41 @@ def generate_monthly_invoices(payload: BulkInvoiceGenerate, db: DbSession, org: 
         skipped_count=skipped_count,
         created_invoice_numbers=created_numbers,
     )
+
+@router.post("/{invoice_id}/apply-penalty", response_model=InvoiceRead)
+def apply_penalty(invoice_id: uuid.UUID, db: DbSession, org: CurrentOrg):
+    invoice = _org_scoped_invoice_query(db, org.id).filter(Invoice.id == invoice_id).first()
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+
+    unit = invoice.lease.unit
+    if not unit.penalty_fee_per_day or float(unit.penalty_fee_per_day) <= 0:
+        raise HTTPException(status_code=400, detail="This unit has no penalty fee configured")
+
+    # Use the date the tenant actually paid (earliest payment on this invoice),
+    # not today's date - so a landlord who's slow to log a payment never
+    # unfairly penalizes a tenant who paid on time.
+    earliest_payment = (
+        db.query(Payment)
+        .filter(Payment.invoice_id == invoice_id)
+        .order_by(Payment.payment_date.asc())
+        .first()
+    )
+    cutoff_date = earliest_payment.payment_date if earliest_payment else date_type.today()
+
+    grace_days = unit.penalty_grace_days or 0
+    days_late = (cutoff_date - invoice.due_date).days - grace_days
+
+    if days_late <= 0:
+        raise HTTPException(status_code=400, detail="This invoice isn't past its grace period yet")
+
+    daily_rate = float(unit.penalty_fee_per_day)
+    invoice.penalty_amount = days_late * daily_rate
+    invoice.status = InvoiceStatus.overdue
+
+    db.commit()
+    db.refresh(invoice)
+    return invoice
 # ---- Email delivery - disabled for now, revisit in a future update ----
 @router.get("/messaging-status")
 def get_messaging_status(org: CurrentOrg):

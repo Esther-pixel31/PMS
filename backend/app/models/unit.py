@@ -1,5 +1,5 @@
 import enum
-from sqlalchemy import Column, String, ForeignKey, Enum, Numeric
+from sqlalchemy import Column, String, ForeignKey, Enum, Numeric, Integer
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
@@ -12,6 +12,13 @@ class UnitStatus(str, enum.Enum):
     occupied = "occupied"
     under_maintenance = "under_maintenance"
 
+class UnitType(str, enum.Enum):
+    bedsitter = "bedsitter"
+    studio = "studio"
+    one_bedroom = "one_bedroom"
+    two_bedroom = "two_bedroom"
+    three_bedroom = "three_bedroom"
+    four_plus_bedroom = "four_plus_bedroom"
 
 class Unit(Base, UUIDPkMixin, TimestampMixin):
     __tablename__ = "units"
@@ -22,6 +29,7 @@ class Unit(Base, UUIDPkMixin, TimestampMixin):
     deposit_amount = Column(Numeric(12, 2), nullable=False, default=0)
     garbage_fee = Column(Numeric(12, 2), nullable=False, default=0)
     penalty_fee_per_day = Column(Numeric(12, 2), nullable=False, default=0)
+    unit_type = Column(Enum(UnitType), nullable=True)
 
     # Optional recurring charges - electricity is handled via ElectricityReading
     # (metered, like water), not a flat fee here
@@ -30,6 +38,7 @@ class Unit(Base, UUIDPkMixin, TimestampMixin):
     internet_fee = Column(Numeric(12, 2), nullable=False, default=0)
     other_recurring_fee = Column(Numeric(12, 2), nullable=False, default=0)
     other_recurring_description = Column(String, nullable=True)
+    penalty_grace_days = Column(Integer, nullable=False, default=0)
 
     status = Column(Enum(UnitStatus), default=UnitStatus.vacant, nullable=False)
 

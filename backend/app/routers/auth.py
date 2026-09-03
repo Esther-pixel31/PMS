@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from app.core.database import DbSession, save
 from app.core.security import hash_password, verify_password, create_access_token
@@ -8,7 +8,7 @@ from app.models.user import User, UserRole
 from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse, UserRead
 from google.oauth2 import id_token as google_id_token
 from google.auth.transport import requests as google_requests
-from app.main import limiter
+from app.core.limiter import limiter
 
 from app.core.config import settings
 from app.schemas.google_auth import GoogleAuthRequest
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 @router.post("/register", response_model=TokenResponse, status_code=201)
 @limiter.limit("3/hour")
-def register(payload: RegisterRequest, db: DbSession):
+def register(request: Request, payload: RegisterRequest, db: DbSession):
     existing = db.query(User).filter(User.email == payload.email).first()
     if existing:
         raise HTTPException(status_code=409, detail="An account with this email already exists")
@@ -43,7 +43,7 @@ def register(payload: RegisterRequest, db: DbSession):
 
 @router.post("/login", response_model=TokenResponse)
 @limiter.limit("5/15minute")
-def login(payload: LoginRequest, db: DbSession):
+def login(request: Request, payload: LoginRequest, db: DbSession):
     user = db.query(User).filter(User.email == payload.email).first()
     if not user or not user.hashed_password:
         raise HTTPException(status_code=401, detail="This account uses Google Sign-In. Please use the Google button.")

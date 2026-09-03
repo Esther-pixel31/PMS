@@ -307,10 +307,46 @@ def generate_invoice_pdf(invoice: Invoice) -> BytesIO:
     ])
     n += 1
 
+    if invoice.parking_amount:
+        charge_rows.append([
+            str(n), Paragraph("Parking Fee", desc_style), Paragraph("1", qty_style),
+            Paragraph(f"{invoice.parking_amount:,.2f}", rate_style), Paragraph(f"{invoice.parking_amount:,.2f}", amount_style),
+        ])
+        n += 1
+
+    if invoice.security_amount:
+        charge_rows.append([
+            str(n), Paragraph("Security Fee", desc_style), Paragraph("1", qty_style),
+            Paragraph(f"{invoice.security_amount:,.2f}", rate_style), Paragraph(f"{invoice.security_amount:,.2f}", amount_style),
+        ])
+        n += 1
+
+    if invoice.internet_amount:
+        charge_rows.append([
+            str(n), Paragraph("Internet Fee", desc_style), Paragraph("1", qty_style),
+            Paragraph(f"{invoice.internet_amount:,.2f}", rate_style), Paragraph(f"{invoice.internet_amount:,.2f}", amount_style),
+        ])
+        n += 1
+
+    if invoice.other_recurring_amount:
+        label = unit.other_recurring_description or "Other Recurring Charge"
+        charge_rows.append([
+            str(n), Paragraph(label, desc_style), Paragraph("1", qty_style),
+            Paragraph(f"{invoice.other_recurring_amount:,.2f}", rate_style), Paragraph(f"{invoice.other_recurring_amount:,.2f}", amount_style),
+        ])
+        n += 1
+
     if invoice.other_charges:
         charge_rows.append([
             str(n), Paragraph("Other Charges", desc_style), Paragraph("1", qty_style),
             Paragraph(f"{invoice.other_charges:,.2f}", rate_style), Paragraph(f"{invoice.other_charges:,.2f}", amount_style),
+        ])
+        n += 1
+
+    if invoice.penalty_amount:
+        charge_rows.append([
+            str(n), Paragraph("Late Payment Penalty", desc_style), Paragraph("1", qty_style),
+            Paragraph(f"{invoice.penalty_amount:,.2f}", rate_style), Paragraph(f"{invoice.penalty_amount:,.2f}", amount_style),
         ])
         n += 1
 

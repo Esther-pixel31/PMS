@@ -13,8 +13,7 @@ class Property(Base, UUIDPkMixin, TimestampMixin, OrgScopedMixin):
 
     name = Column(String, nullable=False)
     number_of_rooms = Column(Integer, nullable=False)
-    num_of_bedrooms = Column(Integer, nullable=False)
-
+    
     water_rate_per_unit = Column(Numeric(10, 2), nullable=False, default=130)
 
     organization = relationship("Organization", back_populates="properties")

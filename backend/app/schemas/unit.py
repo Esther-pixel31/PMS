@@ -1,7 +1,7 @@
 import uuid
 from pydantic import BaseModel
 from app.schemas.base import ReadSchema
-from app.models.unit import UnitStatus
+from app.models.unit import UnitStatus, UnitType
 
 
 class UnitBase(BaseModel):
@@ -15,6 +15,7 @@ class UnitBase(BaseModel):
     internet_fee: float = 0
     other_recurring_fee: float = 0
     other_recurring_description: str | None = None
+    unit_type: UnitType | None = None
     status: UnitStatus = UnitStatus.vacant
 
 
@@ -33,6 +34,7 @@ class UnitUpdate(BaseModel):
     internet_fee: float | None = None
     other_recurring_fee: float | None = None
     other_recurring_description: str | None = None
+    unit_type: UnitType | None = None
     status: UnitStatus | None = None
 
 
