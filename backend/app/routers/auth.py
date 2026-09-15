@@ -1,30 +1,37 @@
 import random
 import string
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
+from google.oauth2 import id_token as google_id_token
+from google.auth.transport import requests as google_requests
+
 from app.core.database import DbSession, save
 from app.core.security import hash_password, verify_password, create_access_token
 from app.core.current_user import CurrentUser
-from app.models.organization import Organization
-from app.models.user import User, UserRole
-from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse, UserRead
-from google.oauth2 import id_token as google_id_token
-from google.auth.transport import requests as google_requests
 from app.core.limiter import limiter
 from app.core.config import settings
+from app.models.organization import Organization
+from app.models.user import User, UserRole
+from app.schemas.auth import (
+    RegisterRequest, LoginRequest, TokenResponse, UserRead,
+    LoginResponse, VerifyOtpRequest, Setup2FAResponse, Confirm2FARequest, VerifyTotpRequest,
+)
 from app.schemas.google_auth import GoogleAuthRequest
-from datetime import datetime, timedelta, timezone
 from app.services.email_otp_service import send_otp_email
-from app.schemas.auth import LoginResponse, VerifyOtpRequest
-from pydantic import BaseModel
-from app.services.totp_service import generate_totp_secret, get_provisioning_uri, generate_qr_code_base64, verify_totp_code
-from app.schemas.auth import Setup2FAResponse, Confirm2FARequest, VerifyTotpRequest
+from app.services.totp_service import (
+    generate_totp_secret, get_provisioning_uri, generate_qr_code_base64, verify_totp_code,
+)
+
 
 class ResendOtpRequest(BaseModel):
     email: str
 
+
 def _generate_otp() -> str:
     return "".join(random.choices(string.digits, k=6))
+
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -38,14 +45,14 @@ def register(request: Request, payload: RegisterRequest, db: DbSession):
 
     org = Organization(name=payload.organization_name)
     db.add(org)
-    db.flush()  # so org.id is available for the user below
+    db.flush()
 
     user = User(
         organization_id=org.id,
         email=payload.email,
         hashed_password=hash_password(payload.password),
         full_name=payload.full_name,
-        role=UserRole.landlord,  # the person who registers the org is its landlord/owner
+        role=UserRole.landlord,
     )
     db.add(user)
     db.commit()
@@ -73,6 +80,28 @@ def login(request: Request, payload: LoginRequest, db: DbSession):
     send_otp_email(user.email, otp_code)
     return LoginResponse(otp_required=True, email=user.email)
 
+
+@router.post("/verify-otp", response_model=LoginResponse)
+@limiter.limit("5/15minute")
+def verify_otp(request: Request, payload: VerifyOtpRequest, db: DbSession):
+    user = db.query(User).filter(User.email == payload.email).first()
+    if not user or not user.otp_code:
+        raise HTTPException(status_code=400, detail="No verification pending for this email")
+
+    if user.otp_expires_at and user.otp_expires_at < datetime.now(timezone.utc):
+        raise HTTPException(status_code=400, detail="Verification code expired - please log in again")
+
+    if user.otp_code != payload.otp_code:
+        raise HTTPException(status_code=400, detail="Incorrect verification code")
+
+    user.otp_code = None
+    user.otp_expires_at = None
+    db.commit()
+
+    token = create_access_token({"sub": str(user.id)})
+    return LoginResponse(access_token=token)
+
+
 @router.post("/verify-totp", response_model=LoginResponse)
 @limiter.limit("5/15minute")
 def verify_totp(request: Request, payload: VerifyTotpRequest, db: DbSession):
@@ -86,12 +115,12 @@ def verify_totp(request: Request, payload: VerifyTotpRequest, db: DbSession):
     token = create_access_token({"sub": str(user.id)})
     return LoginResponse(access_token=token)
 
+
 @router.post("/resend-otp", response_model=LoginResponse)
 @limiter.limit("3/15minute")
 def resend_otp(request: Request, payload: ResendOtpRequest, db: DbSession):
     user = db.query(User).filter(User.email == payload.email).first()
     if not user:
-        # Don't reveal whether the email exists - respond the same either way
         return LoginResponse(otp_required=True, email=payload.email)
 
     otp_code = _generate_otp()
@@ -106,9 +135,11 @@ def resend_otp(request: Request, payload: ResendOtpRequest, db: DbSession):
 
     return LoginResponse(otp_required=True, email=user.email)
 
+
 @router.get("/me", response_model=UserRead)
 def get_me(current_user: CurrentUser):
     return current_user
+
 
 @router.post("/google", response_model=LoginResponse)
 def google_auth(payload: GoogleAuthRequest, db: DbSession):
@@ -156,11 +187,10 @@ def google_auth(payload: GoogleAuthRequest, db: DbSession):
     return LoginResponse(otp_required=True, email=user.email)
 
 
-# ---- 2FA Setup (from Settings, while already logged in) ----
 @router.post("/2fa/setup", response_model=Setup2FAResponse)
 def setup_2fa(db: DbSession, user: CurrentUser):
     secret = generate_totp_secret()
-    user.totp_secret = secret  # not yet enabled until confirmed
+    user.totp_secret = secret
     db.commit()
 
     uri = get_provisioning_uri(secret, user.email)

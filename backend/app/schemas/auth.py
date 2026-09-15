@@ -39,7 +39,7 @@ class VerifyTotpRequest(BaseModel):
     code: str
 
 class LoginResponse(BaseModel):
-    otp_required: bool
+    otp_required: bool = False
     totp_required: bool = False
     email: str | None = None
     access_token: str | None = None
