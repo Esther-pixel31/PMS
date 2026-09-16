@@ -39,7 +39,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 @router.post("/register", response_model=TokenResponse, status_code=201)
 @limiter.limit("3/hour")
 def register(request: Request, payload: RegisterRequest, db: DbSession):
-    existing = db.query(User).filter(User.email == payload.email).first()
+    existing = db.query(User).filter(User.email == payload.email.lower().strip()).first()
     if existing:
         raise HTTPException(status_code=409, detail="An account with this email already exists")
 
@@ -49,7 +49,7 @@ def register(request: Request, payload: RegisterRequest, db: DbSession):
 
     user = User(
         organization_id=org.id,
-        email=payload.email,
+        email=payload.email.lower().strip(),
         hashed_password=hash_password(payload.password),
         full_name=payload.full_name,
         role=UserRole.landlord,
@@ -64,7 +64,7 @@ def register(request: Request, payload: RegisterRequest, db: DbSession):
 @router.post("/login", response_model=LoginResponse)
 @limiter.limit("5/15minute")
 def login(request: Request, payload: LoginRequest, db: DbSession):
-    user = db.query(User).filter(User.email == payload.email).first()
+    user = db.query(User).filter(User.email == payload.email.lower().strip()).first()
     if not user or not user.hashed_password:
         raise HTTPException(status_code=401, detail="This account uses Google Sign-In. Please use the Google button.")
     if not verify_password(payload.password, user.hashed_password):
@@ -84,7 +84,7 @@ def login(request: Request, payload: LoginRequest, db: DbSession):
 @router.post("/verify-otp", response_model=LoginResponse)
 @limiter.limit("5/15minute")
 def verify_otp(request: Request, payload: VerifyOtpRequest, db: DbSession):
-    user = db.query(User).filter(User.email == payload.email).first()
+    user = db.query(User).filter(User.email == payload.email.lower().strip()).first()
     if not user or not user.otp_code:
         raise HTTPException(status_code=400, detail="No verification pending for this email")
 
@@ -105,7 +105,7 @@ def verify_otp(request: Request, payload: VerifyOtpRequest, db: DbSession):
 @router.post("/verify-totp", response_model=LoginResponse)
 @limiter.limit("5/15minute")
 def verify_totp(request: Request, payload: VerifyTotpRequest, db: DbSession):
-    user = db.query(User).filter(User.email == payload.email).first()
+    user = db.query(User).filter(User.email == payload.email.lower().strip()).first()
     if not user or not user.totp_enabled or not user.totp_secret:
         raise HTTPException(status_code=400, detail="2FA is not set up for this account")
 
@@ -119,7 +119,7 @@ def verify_totp(request: Request, payload: VerifyTotpRequest, db: DbSession):
 @router.post("/resend-otp", response_model=LoginResponse)
 @limiter.limit("3/15minute")
 def resend_otp(request: Request, payload: ResendOtpRequest, db: DbSession):
-    user = db.query(User).filter(User.email == payload.email).first()
+    user = db.query(User).filter(User.email == payload.email.lower().strip()).first()
     if not user:
         return LoginResponse(otp_required=True, email=payload.email)
 
@@ -154,7 +154,7 @@ def google_auth(payload: GoogleAuthRequest, db: DbSession):
         raise HTTPException(status_code=401, detail="Invalid Google token")
 
     google_id = idinfo["sub"]
-    email = idinfo["email"]
+    email = idinfo["email"].lower().strip()
     full_name = idinfo.get("name", email)
 
     user = db.query(User).filter(User.google_id == google_id).first()

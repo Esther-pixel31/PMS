@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import properties, units, locations, tenants, leases, invoices, water_readings, organization, payments, reports, auth, users, dashboard, billing
 from app.routers import lease_documents, expenses, statements, admin, mpesa, support, electricity_readings, notifications, search
+from app.routers import settings as settings_router
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from app.core.limiter import limiter
@@ -42,7 +43,7 @@ app.include_router(support.router, prefix="/api/v1")
 app.include_router(electricity_readings.router, prefix="/api/v1")
 app.include_router(notifications.router, prefix="/api/v1")
 app.include_router(search.router, prefix="/api/v1")
-
+app.include_router(settings_router.router, prefix="/api/v1")
 
 @app.get("/health")
 def health_check():

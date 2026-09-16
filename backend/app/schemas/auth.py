@@ -65,3 +65,17 @@ class UserRead(BaseModel):
     totp_enabled: bool
     is_platform_admin: bool
     has_completed_onboarding: bool
+    phone: str | None
+    phone_verified: bool
+
+class UpdateProfileRequest(BaseModel):
+    full_name: str | None = None
+    phone: str | None = None
+
+
+class SendPhoneOtpRequest(BaseModel):
+    phone: str
+
+
+class VerifyPhoneOtpRequest(BaseModel):
+    otp_code: str

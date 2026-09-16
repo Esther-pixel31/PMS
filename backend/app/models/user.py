@@ -27,5 +27,9 @@ class User(Base, UUIDPkMixin, TimestampMixin, OrgScopedMixin):
     totp_secret = Column(String, nullable=True)
     totp_enabled = Column(Boolean, nullable=False, default=False)
     has_completed_onboarding = Column(Boolean, nullable=False, default=False)
+    phone = Column(String, nullable=True)
+    phone_verified = Column(Boolean, nullable=False, default=False)
+    phone_otp_code = Column(String, nullable=True)
+    phone_otp_expires_at = Column(DateTime(timezone=True), nullable=True)
 
     organization = relationship("Organization", back_populates="users")

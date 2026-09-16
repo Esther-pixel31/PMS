@@ -59,3 +59,18 @@ def send_sms_invoice(to_phone: str, tenant_name: str, invoice_number: str, org_n
     recipients = response.get("SMSMessageData", {}).get("Recipients", [])
     if recipients and recipients[0].get("status") != "Success":
         raise RuntimeError(f"SMS failed: {recipients[0].get('status')}")
+
+
+def send_verification_sms(to_phone: str, otp_code: str) -> None:
+    """Sends a phone-number verification code via SMS - used in Settings."""
+    _init_africastalking()
+    sms = africastalking.SMS
+    formatted = _format_phone(to_phone)
+
+    message = f"Your Nyumbani Homes verification code is: {otp_code}. It expires in 10 minutes."
+
+    response = sms.send(message, [formatted])
+
+    recipients = response.get("SMSMessageData", {}).get("Recipients", [])
+    if recipients and recipients[0].get("status") != "Success":
+        raise RuntimeError(f"SMS failed: {recipients[0].get('status')}")
