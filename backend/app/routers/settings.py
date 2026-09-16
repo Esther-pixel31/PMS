@@ -1,7 +1,7 @@
 import random
 import string
 from datetime import datetime, timedelta, timezone
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from app.core.database import DbSession
 from app.core.current_user import CurrentUser
 from app.core.limiter import limiter
@@ -29,7 +29,7 @@ def update_profile(payload: UpdateProfileRequest, db: DbSession, user: CurrentUs
 
 @router.post("/phone/send-otp")
 @limiter.limit("3/15minute")
-def send_phone_otp(payload: SendPhoneOtpRequest, db: DbSession, user: CurrentUser):
+def send_phone_otp(request: Request, payload: SendPhoneOtpRequest, db: DbSession, user: CurrentUser):
     from app.services.messaging_service import send_verification_sms
 
     otp_code = _generate_otp()
