@@ -293,19 +293,49 @@ def generate_invoice_pdf(invoice: Invoice) -> BytesIO:
     ])
     n += 1
 
+    if invoice.deposit_amount:
+        charge_rows.append([
+            str(n), Paragraph("Security Deposit", desc_style), Paragraph("1", qty_style),
+            Paragraph(f"{invoice.deposit_amount:,.2f}", rate_style),
+            Paragraph(f"{invoice.deposit_amount:,.2f}", amount_style),
+        ])
+        n += 1
+
     charge_rows.append([
         str(n), Paragraph("Garbage Collection Fee", desc_style), Paragraph("1", qty_style),
         Paragraph(f"{invoice.garbage_amount:,.2f}", rate_style), Paragraph(f"{invoice.garbage_amount:,.2f}", amount_style),
     ])
     n += 1
 
-    water_qty = f"{reading.consumption:.0f} Units" if reading else "-"
-    water_rate = f"{reading.rate_per_unit:.2f}" if reading else "-"
-    charge_rows.append([
-        str(n), Paragraph("Water Charges", desc_style), Paragraph(water_qty, qty_style),
-        Paragraph(water_rate, rate_style), Paragraph(f"{invoice.water_amount:,.2f}", amount_style),
-    ])
-    n += 1
+    if invoice.water_amount:
+        water_qty = f"{reading.consumption:.0f} Units" if reading else "-"
+        water_rate = f"{reading.rate_per_unit:.2f}" if reading else "-"
+
+        charge_rows.append([
+            str(n),
+            Paragraph("Water Charges", desc_style),
+            Paragraph(water_qty, qty_style),
+            Paragraph(water_rate, rate_style),
+            Paragraph(f"{invoice.water_amount:,.2f}", amount_style),
+        ])
+        n += 1
+
+    if invoice.garbage_amount:
+        charge_rows.append([
+            str(n),
+            Paragraph("Garbage Collection Fee", desc_style),
+            Paragraph("1", qty_style),
+            Paragraph(f"{invoice.garbage_amount:,.2f}", rate_style),
+            Paragraph(f"{invoice.garbage_amount:,.2f}", amount_style),
+        ])
+        n += 1
+    if invoice.electricity_amount:
+        charge_rows.append([
+            str(n), Paragraph("Electricity Charges", desc_style), Paragraph("1", qty_style),
+            Paragraph(f"{invoice.electricity_amount:,.2f}", rate_style),
+            Paragraph(f"{invoice.electricity_amount:,.2f}", amount_style),
+        ])
+        n += 1
 
     if invoice.parking_amount:
         charge_rows.append([

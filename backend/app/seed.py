@@ -81,7 +81,6 @@ def seed():
             prop = Property(
                 name="Santon",
                 number_of_rooms=10,
-                num_of_bedrooms=1,
                 location_id=location.id,
                 organization_id=org.id,
             )

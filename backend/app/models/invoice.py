@@ -27,6 +27,11 @@ class Invoice(Base, UUIDPkMixin, TimestampMixin):
     due_date = Column(Date, nullable=False)
 
     rent_amount = Column(Numeric(12, 2), nullable=False)
+
+    # One-time deposit charge. Normally only present on the first invoice
+    # of a new tenancy.
+    deposit_amount = Column(Numeric(12, 2), nullable=False, default=0)
+
     garbage_amount = Column(Numeric(12, 2), nullable=False, default=0)
     water_amount = Column(Numeric(12, 2), nullable=False, default=0)
     electricity_amount = Column(Numeric(12, 2), nullable=False, default=0)
@@ -35,6 +40,7 @@ class Invoice(Base, UUIDPkMixin, TimestampMixin):
     internet_amount = Column(Numeric(12, 2), nullable=False, default=0)
     other_recurring_amount = Column(Numeric(12, 2), nullable=False, default=0)
     other_charges = Column(Numeric(12, 2), nullable=False, default=0)
+    penalty_amount = Column(Numeric(12, 2), nullable=False, default=0)
     carried_balance = Column(Numeric(12, 2), nullable=False, default=0)  # credit (-) or debt (+) rolled from last invoice
     amount_paid = Column(Numeric(12, 2), nullable=False, default=0)  # updated by Payments
 
@@ -49,6 +55,7 @@ class Invoice(Base, UUIDPkMixin, TimestampMixin):
     def total_amount(self):
         return float(
             self.rent_amount
+            + self.deposit_amount
             + self.garbage_amount
             + self.water_amount
             + self.electricity_amount
@@ -57,6 +64,7 @@ class Invoice(Base, UUIDPkMixin, TimestampMixin):
             + self.internet_amount
             + self.other_recurring_amount
             + self.other_charges
+            + self.penalty_amount
             + self.carried_balance
         )
 

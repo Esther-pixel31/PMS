@@ -10,7 +10,7 @@ import ConfirmModal from "@/components/ConfirmModal";
 import Toast from "@/components/Toast";
 import { apiFetch } from "@/lib/api";
 import { useToast } from "@/lib/useToast";
-import type { UnitDetailed } from "@/lib/types";
+import type { UnitDetailed, Property } from "@/lib/types";
 
 const STATUS_STYLES: Record<string, string> = {
   vacant: "bg-gray-100 text-gray-600",
@@ -20,19 +20,33 @@ const STATUS_STYLES: Record<string, string> = {
 
 export default function UnitsPage() {
   const [units, setUnits] = useState<UnitDetailed[]>([]);
+  const [properties, setProperties] = useState<Property[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editingUnit, setEditingUnit] = useState<UnitDetailed | null>(null);
   const [deletingUnit, setDeletingUnit] = useState<UnitDetailed | null>(null);
   const { toast, showToast, clearToast } = useToast();
+  const editingProperty = editingUnit
+  ? properties.find((property) => property.id === editingUnit.property_id) ?? null
+  : null;
 
   function loadData() {
-    setLoading(true);
-    apiFetch<UnitDetailed[]>("/units/detailed")
-      .then(setUnits)
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load units"))
-      .finally(() => setLoading(false));
-  }
+  setLoading(true);
+  setError(null);
+
+  Promise.all([
+    apiFetch<UnitDetailed[]>("/units/detailed"),
+    apiFetch<Property[]>("/properties/"),
+  ])
+    .then(([unitsData, propertiesData]) => {
+      setUnits(unitsData);
+      setProperties(propertiesData);
+    })
+    .catch((err) =>
+      setError(err instanceof Error ? err.message : "Failed to load data")
+    )
+    .finally(() => setLoading(false));
+}
 
   useEffect(() => { loadData(); }, []);
 
@@ -48,6 +62,9 @@ export default function UnitsPage() {
       setDeletingUnit(null);
     }
   }
+
+  
+
 
   return (
     <div>
@@ -133,6 +150,7 @@ export default function UnitsPage() {
       {editingUnit && (
         <EditUnitModal
           unit={editingUnit}
+          property={editingProperty}
           onClose={() => setEditingUnit(null)}
           onDone={() => { setEditingUnit(null); loadData(); showToast("Unit updated successfully"); }}
         />
@@ -153,14 +171,45 @@ export default function UnitsPage() {
   );
 }
 
-function EditUnitModal({ unit, onClose, onDone }: { unit: UnitDetailed; onClose: () => void; onDone: () => void }) {
+function EditUnitModal({
+  unit,
+  property,
+  onClose,
+  onDone,
+}: {
+  unit: UnitDetailed;
+  property: Property | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const [houseNumber, setHouseNumber] = useState(unit.house_number);
   const [rent, setRent] = useState(unit.rent.toString());
   const [garbageFee, setGarbageFee] = useState((unit.garbage_fee ?? 0).toString());
   const [depositAmount, setDepositAmount] = useState((unit.deposit_amount ?? 0).toString());
+  const [parkingFee, setParkingFee] = useState((unit.parking_fee ?? 0).toString());
+  const [securityFee, setSecurityFee] = useState((unit.security_fee ?? 0).toString());
+  const [internetFee, setInternetFee] = useState((unit.internet_fee ?? 0).toString());
+  const [otherRecurringFee, setOtherRecurringFee] = useState((unit.other_recurring_fee ?? 0).toString());
+  const [otherRecurringDescription, setOtherRecurringDescription] = useState(
+    unit.other_recurring_description ?? ""
+  );
   const [status, setStatus] = useState(unit.status);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Show a charge when the property currently uses it, or when this unit
+  // already has a historical non-zero value (grandfather rule).
+  const showGarbage =
+    property?.uses_garbage === true || Number(unit.garbage_fee ?? 0) > 0;
+  const showParking =
+    property?.uses_parking === true || Number(unit.parking_fee ?? 0) > 0;
+  const showSecurity =
+    property?.uses_security === true || Number(unit.security_fee ?? 0) > 0;
+  const showInternet =
+    property?.uses_internet === true || Number(unit.internet_fee ?? 0) > 0;
+  const showOtherRecurring =
+    property?.uses_other_recurring === true ||
+    Number(unit.other_recurring_fee ?? 0) > 0;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -174,6 +223,11 @@ function EditUnitModal({ unit, onClose, onDone }: { unit: UnitDetailed; onClose:
           rent: Number(rent),
           garbage_fee: Number(garbageFee),
           deposit_amount: Number(depositAmount),
+          parking_fee: Number(parkingFee),
+          security_fee: Number(securityFee),
+          internet_fee: Number(internetFee),
+          other_recurring_fee: Number(otherRecurringFee),
+          other_recurring_description: otherRecurringDescription.trim() || null,
           status,
         }),
       });
@@ -214,11 +268,54 @@ function EditUnitModal({ unit, onClose, onDone }: { unit: UnitDetailed; onClose:
               <input type="number" min={0} required value={rent} onChange={(e) => setRent(e.target.value)}
                 className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Garbage Fee (KES)</label>
-              <input type="number" min={0} value={garbageFee} onChange={(e) => setGarbageFee(e.target.value)}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
-            </div>
+            {showGarbage && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Garbage / Rates (KES)</label>
+                <input type="number" min={0} value={garbageFee} onChange={(e) => setGarbageFee(e.target.value)}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
+              </div>
+            )}
+
+            {showParking && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Parking Fee (KES)</label>
+                <input type="number" min={0} value={parkingFee} onChange={(e) => setParkingFee(e.target.value)}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
+              </div>
+            )}
+
+            {showSecurity && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Security Fee (KES)</label>
+                <input type="number" min={0} value={securityFee} onChange={(e) => setSecurityFee(e.target.value)}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
+              </div>
+            )}
+
+            {showInternet && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Internet Fee (KES)</label>
+                <input type="number" min={0} value={internetFee} onChange={(e) => setInternetFee(e.target.value)}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
+              </div>
+            )}
+
+            {showOtherRecurring && (
+              <>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Other Recurring Fee (KES)</label>
+                  <input type="number" min={0} value={otherRecurringFee} onChange={(e) => setOtherRecurringFee(e.target.value)}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Other Fee Description</label>
+                  <input type="text" value={otherRecurringDescription} onChange={(e) => setOtherRecurringDescription(e.target.value)}
+                    placeholder="e.g. Cleaning fee"
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
+                </div>
+              </>
+            )}
+
             <div className="col-span-2">
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Deposit Amount (KES)</label>
               <input type="number" min={0} value={depositAmount} onChange={(e) => setDepositAmount(e.target.value)}

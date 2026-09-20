@@ -27,9 +27,15 @@ export default function NewWaterReadingPage() {
   const [tenantName, setTenantName] = useState<string | null>(null);
 
   useEffect(() => {
-    apiFetch<Property[]>("/properties/")
-      .then(setProperties)
-      .catch((err) => setLoadError(err instanceof Error ? err.message : "Failed to load properties"));
+  apiFetch<Property[]>("/properties/")
+    .then((data) => {
+      setProperties(data.filter((property) => property.uses_water));
+    })
+    .catch((err) =>
+      setLoadError(
+        err instanceof Error ? err.message : "Failed to load properties"
+      )
+    );
   }, []);
 
   useEffect(() => {

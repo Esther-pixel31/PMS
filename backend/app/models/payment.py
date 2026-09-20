@@ -23,7 +23,8 @@ class Payment(Base, UUIDPkMixin, TimestampMixin):
     amount = Column(Numeric(12, 2), nullable=False)
     payment_date = Column(Date, nullable=False)
     method = Column(Enum(PaymentMethod), default=PaymentMethod.cash, nullable=False)
-    reference = Column(String, nullable=True)  # e.g. M-Pesa code, bank transaction ref
+    reference = Column(String, nullable=True)
 
     invoice = relationship("Invoice", back_populates="payments")
     lease = relationship("Lease", back_populates="payments")
+    allocations = relationship("PaymentAllocation", back_populates="payment", cascade="all, delete-orphan")

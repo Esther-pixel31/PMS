@@ -27,16 +27,39 @@ export default function GenerateInvoicesPage() {
   const [error, setError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  
+
+  function validateDates() {
+  if (!billingStart || !billingEnd) {
+    setError("Please select both the billing start and billing end dates.");
+    return false;
+  }
+
+  if (billingEnd < billingStart) {
+    setError("Billing End cannot be earlier than Billing Start.");
+    return false;
+  }
+
+  if (dueDate && dueDate < billingEnd) {
+    setError("Due Date cannot be earlier than the Billing End date.");
+    return false;
+  }
+
+  return true;
+}
 
   useEffect(() => {
     apiFetch<Property[]>("/properties/").then(setProperties).catch(() => {});
   }, []);
 
   async function handleGenerate(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setResult(null);
-    setGenerating(true);
+  e.preventDefault();
+  setError(null);
+  setResult(null);
+
+  if (!validateDates()) return;
+
+  setGenerating(true);
     try {
       const res = await apiFetch<BulkResult>("/invoices/generate-monthly", {
         method: "POST",
@@ -56,7 +79,11 @@ export default function GenerateInvoicesPage() {
   }
 
   async function handleDownloadZip() {
-    setDownloading(true);
+  setError(null);
+
+  if (!validateDates()) return;
+
+  setDownloading(true);
     try {
       const token = getToken();
       const params = new URLSearchParams({
@@ -136,6 +163,7 @@ export default function GenerateInvoicesPage() {
                 <input
                   type="date"
                   required
+                  min={billingStart}
                   value={billingEnd}
                   onChange={(e) => setBillingEnd(e.target.value)}
                   className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
@@ -146,6 +174,7 @@ export default function GenerateInvoicesPage() {
                 <input
                   type="date"
                   required
+                  min={billingEnd || billingStart}
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
                   className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"

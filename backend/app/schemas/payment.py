@@ -3,6 +3,7 @@ from datetime import date
 from pydantic import BaseModel
 from app.schemas.base import ReadSchema
 from app.models.payment import PaymentMethod
+from app.schemas.payment_allocation import PaymentAllocationRead
 
 
 class PaymentCreate(BaseModel):
@@ -10,7 +11,8 @@ class PaymentCreate(BaseModel):
     amount: float
     payment_date: date
     method: PaymentMethod
-    reference: str | None = None  # confirmation code
+    reference: str | None = None
+    manual_allocation: dict[str, float] | None = None  # only used for a partial move-in payment
 
 
 class PaymentUpdate(BaseModel):
@@ -18,6 +20,7 @@ class PaymentUpdate(BaseModel):
     payment_date: date | None = None
     method: PaymentMethod | None = None
     reference: str | None = None
+    manual_allocation: dict[str, float] | None = None
 
 
 class PaymentRead(ReadSchema):
@@ -30,18 +33,19 @@ class PaymentRead(ReadSchema):
 
 
 class PaymentReadDetailed(PaymentRead):
-    """Same as PaymentRead but with tenant/house/property context - for list views."""
     tenant_name: str
     house_number: str
     property_name: str
+    allocations: list[PaymentAllocationRead] = []
 
 
 class InvoiceForPaymentDropdown(BaseModel):
-    """What the invoice-number dropdown needs: enough to identify it and show the tenant."""
     id: uuid.UUID
     invoice_number: str
     tenant_name: str
     house_number: str
+    rent_amount: float
+    deposit_amount: float
     total_amount: float
     amount_paid: float
     balance: float

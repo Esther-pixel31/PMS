@@ -46,14 +46,31 @@ export interface Property {
   id: string;
   name: string;
   number_of_rooms: number;
-  num_of_bedrooms: number;
   location_id: string;
   water_rate_per_unit: number;
   organization_id: string;
+  uses_water: boolean;
+  uses_garbage: boolean;
+  uses_electricity: boolean;
+  uses_parking: boolean;
+  uses_security: boolean;
+  uses_internet: boolean;
+  uses_other_recurring: boolean;
 }
 
 export interface PropertyWithLocation extends Property {
   location_name?: string;
+}
+
+export interface DisabledServiceImpact {
+  service: string;
+  affected_unit_count: number;
+  unit_house_numbers: string[];
+}
+
+export interface PropertyUpdateResult {
+  property: Property;
+  pending_disables: DisabledServiceImpact[];
 }
 
 export interface Organization {
@@ -63,6 +80,8 @@ export interface Organization {
   phone: string | null;
   email: string | null;
   logo_url: string | null;
+  tax_entity_type: string | null;
+  tax_rate_percent: number | null;
 }
 
 export type UnitStatus = "vacant" | "occupied" | "under_maintenance";
@@ -77,6 +96,7 @@ export interface Unit {
   garbage_fee: number;
   deposit_amount: number;
   penalty_fee_per_day: number;
+  penalty_grace_days: number;
   parking_fee: number;
   security_fee: number;
   internet_fee: number;
@@ -104,7 +124,6 @@ export interface TenantWithLease extends Tenant {
   lease_id: string;
 }
 
-
 export interface WaterReading {
   id: string;
   unit_id: string;
@@ -126,6 +145,7 @@ export interface Invoice {
   billing_period_end: string;
   due_date: string;
   rent_amount: number;
+  deposit_amount: number;
   garbage_amount: number;
   water_amount: number;
   other_charges: number;
@@ -137,6 +157,19 @@ export interface Invoice {
 }
 
 export type PaymentMethod = "cash" | "card" | "mpesa" | "bank_transfer";
+
+export type ChargeType =
+  | "water" | "electricity" | "garbage" | "parking" | "security" | "internet"
+  | "other_recurring" | "other_charges" | "carried_balance" | "penalty"
+  | "rent" | "deposit" | "overpayment";
+
+export interface PaymentAllocation {
+  id: string;
+  payment_id: string;
+  invoice_id: string;
+  charge_type: ChargeType;
+  amount: number;
+}
 
 export interface Payment {
   id: string;
@@ -152,6 +185,7 @@ export interface PaymentDetailed extends Payment {
   tenant_name: string;
   house_number: string;
   property_name: string;
+  allocations?: PaymentAllocation[];
 }
 
 export interface InvoiceForPaymentDropdown {
@@ -159,6 +193,8 @@ export interface InvoiceForPaymentDropdown {
   invoice_number: string;
   tenant_name: string;
   house_number: string;
+  rent_amount: number;
+  deposit_amount: number;
   total_amount: number;
   amount_paid: number;
   balance: number;
@@ -181,7 +217,9 @@ export interface BillingPreview {
 }
 
 export type LeaseStatus = "active" | "notice_given" | "ended" | "terminated";
-export type DepositStatus = "held" | "returned" | "partially_returned" | "withheld";
+export type DepositBillingStatus = "not_required" | "pending" | "invoiced" | "paid";
+export type DepositCustodyStatus = "not_held" | "held" | "returned" | "partially_returned" | "withheld";
+export type LeaseOrigin = "new_tenancy" | "migrated_existing" | "unspecified_legacy";
 
 export interface Lease {
   id: string;
@@ -190,10 +228,16 @@ export interface Lease {
   start_date: string;
   end_date: string | null;
   deposit_amount: number | null;
+  deposit_held_amount: number;
+  deposit_outstanding: number;
+  opening_balance: number;
+  lease_origin: LeaseOrigin;
+  billing_start_date: string | null;
   status: LeaseStatus;
   notice_given_date: string | null;
   planned_move_out_date: string | null;
-  deposit_status: DepositStatus;
+  deposit_billing_status: DepositBillingStatus;
+  deposit_custody_status: DepositCustodyStatus;
   deposit_returned_amount: number | null;
   inspection_notes: string | null;
 }
@@ -212,17 +256,6 @@ export interface Expense {
   category: string;
   amount: number;
   description: string | null;
-}
-
-export interface Organization {
-  id: string;
-  name: string;
-  address: string | null;
-  phone: string | null;
-  email: string | null;
-  logo_url: string | null;
-  tax_entity_type: string | null;
-  tax_rate_percent: number | null;
 }
 
 export type TicketStatus = "open" | "in_progress" | "resolved" | "closed";

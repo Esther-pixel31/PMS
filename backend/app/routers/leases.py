@@ -4,14 +4,12 @@ from datetime import date as date_type
 
 from app.core.database import DbSession, save
 from app.core.current_org import CurrentOrg
-from app.models.lease import Lease, LeaseStatus
+from app.models.lease import Lease, LeaseStatus, DepositBillingStatus, DepositCustodyStatus, LeaseOrigin
 from app.models.unit import Unit, UnitStatus
 from app.models.property import Property
 from app.models.tenant import Tenant
-from app.schemas.lease import LeaseCreate, LeaseEnd, LeaseRead, LeaseUpdate
-from app.models.lease import DepositStatus
-from app.schemas.lease import GiveNoticeRequest, MoveOutRequest
-from app.schemas.lease import RenewLeaseRequest
+from app.schemas.lease import LeaseCreate, LeaseEnd, LeaseRead, LeaseUpdate, GiveNoticeRequest, MoveOutRequest, RenewLeaseRequest
+from app.models.invoice import Invoice, InvoiceStatus
 
 router = APIRouter(prefix="/leases", tags=["leases"])
 
@@ -45,20 +43,17 @@ def get_lease(lease_id: uuid.UUID, db: DbSession, org: CurrentOrg):
 @router.post("/", response_model=LeaseRead, status_code=201)
 def create_lease(payload: LeaseCreate, db: DbSession, org: CurrentOrg):
     unit = (
-        db.query(Unit)
-        .join(Property)
+        db.query(Unit).join(Property)
         .filter(Unit.id == payload.unit_id, Property.organization_id == org.id)
         .first()
     )
     if not unit:
         raise HTTPException(status_code=404, detail="Unit not found")
-
     if unit.status == UnitStatus.occupied:
         raise HTTPException(status_code=409, detail="Unit already has an active lease")
 
     tenant = db.query(Tenant).filter(
-        Tenant.id == payload.tenant_id,
-        Tenant.organization_id == org.id,
+        Tenant.id == payload.tenant_id, Tenant.organization_id == org.id,
     ).first()
     if not tenant:
         raise HTTPException(status_code=404, detail="Tenant not found")
@@ -66,14 +61,32 @@ def create_lease(payload: LeaseCreate, db: DbSession, org: CurrentOrg):
     lease_data = payload.model_dump()
     if lease_data.get("deposit_amount") is None:
         lease_data["deposit_amount"] = float(unit.deposit_amount)
-    lease = Lease(**lease_data)
+    deposit_amount = float(lease_data.get("deposit_amount") or 0)
+    deposit_held = float(lease_data.get("deposit_held_amount") or 0)
+
+    if lease_data["lease_origin"] == LeaseOrigin.migrated_existing:
+        if deposit_amount <= 0:
+            deposit_billing_status = DepositBillingStatus.not_required
+        elif deposit_held >= deposit_amount:
+            deposit_billing_status = DepositBillingStatus.paid
+        else:
+            deposit_billing_status = DepositBillingStatus.pending
+        deposit_custody_status = DepositCustodyStatus.held if deposit_held > 0 else DepositCustodyStatus.not_held
+    else:
+        deposit_billing_status = DepositBillingStatus.not_required if deposit_amount <= 0 else DepositBillingStatus.pending
+        deposit_custody_status = DepositCustodyStatus.not_held
+
+    lease = Lease(
+        **lease_data,
+        deposit_billing_status=deposit_billing_status,
+        deposit_custody_status=deposit_custody_status,
+    )
     saved_lease = save(db, lease)
 
     unit.status = UnitStatus.occupied
     db.commit()
 
     return saved_lease
-
 
 @router.patch("/{lease_id}/end", response_model=LeaseRead)
 def end_lease(lease_id: uuid.UUID, payload: LeaseEnd, db: DbSession, org: CurrentOrg):
@@ -111,30 +124,30 @@ def give_notice(lease_id: uuid.UUID, payload: GiveNoticeRequest, db: DbSession, 
 
 @router.patch("/{lease_id}/move-out", response_model=LeaseRead)
 def move_out(lease_id: uuid.UUID, payload: MoveOutRequest, db: DbSession, org: CurrentOrg):
-    """The tenant has actually left. Records the inspection outcome and deposit
-    decision, closes the lease, and frees up the unit."""
     lease = _org_scoped_lease_query(db, org.id).filter(Lease.id == lease_id).first()
     if not lease:
         raise HTTPException(status_code=404, detail="Lease not found")
-
     if lease.status not in (LeaseStatus.active, LeaseStatus.notice_given):
         raise HTTPException(status_code=400, detail="This lease has already been closed")
 
-    if payload.deposit_status in (DepositStatus.partially_returned, DepositStatus.withheld) and not payload.inspection_notes:
-        raise HTTPException(status_code=400, detail="Inspection notes are required when withholding or partially returning the deposit")
+    if lease.deposit_custody_status != DepositCustodyStatus.held:
+        raise HTTPException(
+            status_code=400,
+            detail="This lease's deposit isn't marked as held - nothing to return, partially return, or withhold.",
+        )
 
-    if payload.deposit_status in (DepositStatus.returned, DepositStatus.partially_returned) and payload.deposit_returned_amount is None:
+    if payload.deposit_custody_status in (DepositCustodyStatus.partially_returned, DepositCustodyStatus.withheld) and not payload.inspection_notes:
+        raise HTTPException(status_code=400, detail="Inspection notes are required when withholding or partially returning the deposit")
+    if payload.deposit_custody_status in (DepositCustodyStatus.returned, DepositCustodyStatus.partially_returned) and payload.deposit_returned_amount is None:
         raise HTTPException(status_code=400, detail="deposit_returned_amount is required for a return or partial return")
 
     lease.end_date = payload.end_date
     lease.status = LeaseStatus.ended
-    lease.deposit_status = payload.deposit_status
+    lease.deposit_custody_status = payload.deposit_custody_status
     lease.deposit_returned_amount = payload.deposit_returned_amount
     lease.inspection_notes = payload.inspection_notes
 
-    unit = lease.unit
-    unit.status = UnitStatus.vacant
-
+    lease.unit.status = UnitStatus.vacant
     return save(db, lease)
 
 
@@ -166,10 +179,12 @@ def delete_lease(lease_id: uuid.UUID, db: DbSession, org: CurrentOrg):
 def relocate_tenant(
     db: DbSession, org: CurrentOrg,
     tenant_id: uuid.UUID, new_unit_id: uuid.UUID, move_date: date_type,
-    opening_balance: float = 0,
 ):
     """Ends a tenant's current active lease and creates a new one on a different
-    unit, in a single transaction - the actual 'move' action."""
+    unit, in a single transaction. Everything the tenant carries forward - their
+    deposit, its billing/custody status, and their real outstanding balance -
+    transfers automatically. Nothing is recomputed or re-billed as if this
+    were a new tenancy."""
     current_lease = (
         db.query(Lease)
         .join(Unit, Lease.unit_id == Unit.id)
@@ -188,19 +203,36 @@ def relocate_tenant(
     if new_unit.status == UnitStatus.occupied:
         raise HTTPException(status_code=409, detail="That unit is already occupied")
 
-    # End the current lease
+    # Real outstanding balance = sum of every unpaid/partial invoice's balance
+    # on the old lease. Invoice.balance already accounts for amount_paid, so
+    # this reflects exactly what the tenant genuinely still owes - not a
+    # manually guessed figure.
+    outstanding_balance = sum(
+        max(invoice.balance, 0) for invoice in current_lease.invoices
+        if invoice.status != InvoiceStatus.paid
+    )
+
     old_unit = current_lease.unit
     current_lease.end_date = move_date
     current_lease.status = LeaseStatus.ended
     old_unit.status = UnitStatus.vacant
 
-    # Create the new lease
     new_lease = Lease(
         unit_id=new_unit_id,
         tenant_id=tenant_id,
         start_date=move_date,
         status=LeaseStatus.active,
-        opening_balance=opening_balance,
+
+        # Everything below is carried forward unchanged/computed from the old
+        # lease - relocating is not a new tenancy, so nothing here is
+        # re-billed or reset.
+        opening_balance=outstanding_balance,
+        deposit_amount=current_lease.deposit_amount,
+        deposit_held_amount=current_lease.deposit_held_amount,
+        deposit_billing_status=current_lease.deposit_billing_status,
+        deposit_custody_status=current_lease.deposit_custody_status,
+        lease_origin=current_lease.lease_origin,
+        billing_start_date=current_lease.billing_start_date,
     )
     db.add(new_lease)
     new_unit.status = UnitStatus.occupied

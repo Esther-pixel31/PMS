@@ -10,6 +10,10 @@ from app.models.unit import Unit
 from app.models.property import Property
 from app.schemas.payment import PaymentCreate, PaymentUpdate, PaymentRead, InvoiceForPaymentDropdown, PaymentReadDetailed
 from app.core.notifications import notify
+from app.services.payment_allocation_service import (
+    allocate_monthly_payment, allocate_move_in_payment,
+    reverse_allocations_for_payment, recompute_deposit_status,
+)
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -57,6 +61,8 @@ def list_invoices_for_dropdown(db: DbSession, org: CurrentOrg):
             invoice_number=inv.invoice_number,
             tenant_name=inv.lease.tenant.full_name,
             house_number=inv.lease.unit.house_number,
+            rent_amount=float(inv.rent_amount),
+            deposit_amount=float(inv.deposit_amount or 0),
             total_amount=float(inv.total_amount),
             amount_paid=float(inv.amount_paid),
             balance=float(inv.balance),
@@ -96,10 +102,8 @@ def get_payment(payment_id: uuid.UUID, db: DbSession, org: CurrentOrg):
 @router.post("/", response_model=PaymentRead, status_code=201)
 def create_payment(payload: PaymentCreate, db: DbSession, org: CurrentOrg):
     invoice = (
-        db.query(Invoice)
-        .join(Lease, Invoice.lease_id == Lease.id)
-        .join(Unit, Lease.unit_id == Unit.id)
-        .join(Property, Unit.property_id == Property.id)
+        db.query(Invoice).join(Lease, Invoice.lease_id == Lease.id)
+        .join(Unit, Lease.unit_id == Unit.id).join(Property, Unit.property_id == Property.id)
         .filter(Invoice.id == payload.invoice_id, Property.organization_id == org.id)
         .first()
     )
@@ -107,28 +111,34 @@ def create_payment(payload: PaymentCreate, db: DbSession, org: CurrentOrg):
         raise HTTPException(status_code=404, detail="Invoice not found")
 
     payment = Payment(
-        invoice_id=payload.invoice_id,
-        lease_id=invoice.lease_id,
-        amount=payload.amount,
-        payment_date=payload.payment_date,
-        method=payload.method,
-        reference=payload.reference,
+        invoice_id=payload.invoice_id, lease_id=invoice.lease_id, amount=payload.amount,
+        payment_date=payload.payment_date, method=payload.method, reference=payload.reference,
     )
     db.add(payment)
+    db.flush()  # so payment.id exists for allocation rows
 
-    # A payment can be partial (balance carries within the same invoice) or made
-    # multiple times until the invoice is fully paid - no cap on amount here,
-    # since overpayment becomes a credit that rolls into the tenant's next invoice
-    # automatically via carried_balance.
+    is_move_in_invoice = float(invoice.deposit_amount or 0) > 0
+    try:
+        if is_move_in_invoice:
+            allocate_move_in_payment(db, payment, invoice, payload.amount, payload.manual_allocation)
+        else:
+            allocate_monthly_payment(db, payment, invoice, payload.amount, org)
+    except ValueError as e:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(e))
+
     invoice.amount_paid = float(invoice.amount_paid) + payload.amount
     _refresh_invoice_status(invoice)
 
+    if is_move_in_invoice:
+        recompute_deposit_status(db, invoice.lease)
+
     db.commit()
     notify(db, org.id, "Payment Received",
-       f"KES {payload.amount:,.2f} received from {invoice.lease.tenant.full_name}",
-       link="/payments")
+           f"KES {payload.amount:,.2f} received from {invoice.lease.tenant.full_name}", link="/payments")
     db.refresh(payment)
     return payment
+
 
 
 @router.put("/{payment_id}", response_model=PaymentRead)
@@ -139,14 +149,29 @@ def update_payment(payment_id: uuid.UUID, payload: PaymentUpdate, db: DbSession,
 
     invoice = db.query(Invoice).filter(Invoice.id == payment.invoice_id).first()
     old_amount = float(payment.amount)
+    updates = payload.model_dump(exclude_unset=True)
+    manual_allocation = updates.pop("manual_allocation", None)
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    for field, value in updates.items():
         setattr(payment, field, value)
 
-    if "amount" in payload.model_dump(exclude_unset=True):
-        # Reverse the old amount, apply the new one
-        invoice.amount_paid = float(invoice.amount_paid) - old_amount + payload.amount
+    if "amount" in updates:
+        reverse_allocations_for_payment(db, payment)
+        is_move_in_invoice = float(invoice.deposit_amount or 0) > 0
+        try:
+            if is_move_in_invoice:
+                allocate_move_in_payment(db, payment, invoice, payment.amount, manual_allocation)
+            else:
+                allocate_monthly_payment(db, payment, invoice, payment.amount, org)
+        except ValueError as e:
+            db.rollback()
+            raise HTTPException(status_code=400, detail=str(e))
+
+        invoice.amount_paid = float(invoice.amount_paid) - old_amount + payment.amount
         _refresh_invoice_status(invoice)
+
+        if is_move_in_invoice:
+            recompute_deposit_status(db, invoice.lease)
 
     db.commit()
     db.refresh(payment)
@@ -160,9 +185,16 @@ def delete_payment(payment_id: uuid.UUID, db: DbSession, org: CurrentOrg):
         raise HTTPException(status_code=404, detail="Payment not found")
 
     invoice = db.query(Invoice).filter(Invoice.id == payment.invoice_id).first()
+    lease = invoice.lease
+    is_move_in_invoice = float(invoice.deposit_amount or 0) > 0
+
     invoice.amount_paid = float(invoice.amount_paid) - float(payment.amount)
     _refresh_invoice_status(invoice)
 
-    db.delete(payment)
+    db.delete(payment)  # cascade removes its PaymentAllocation rows automatically
+    db.flush()
+
+    if is_move_in_invoice:
+        recompute_deposit_status(db, lease)
+
     db.commit()
-    

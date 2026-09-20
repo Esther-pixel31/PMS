@@ -11,6 +11,7 @@ from app.core.config import settings
 from app.core.current_org import CurrentOrg
 from app.models.invoice import Invoice, InvoiceStatus
 from app.models.lease import Lease, LeaseStatus
+from app.models.lease import LeaseOrigin, DepositBillingStatus
 from app.models.unit import Unit
 from app.models.property import Property
 from app.models.water_reading import WaterReading
@@ -25,8 +26,12 @@ from app.models.payment import Payment
 from app.schemas.invoice import BulkEmailResult
 from app.services.invoice_pdf import generate_invoice_pdf
 
+
 router = APIRouter(prefix="/invoices", tags=["invoices"])
 
+
+class BillingNotYetStartedError(Exception):
+    pass
 
 def _org_scoped_invoice_query(db: DbSession, org_id: uuid.UUID):
     """Invoices don't have organization_id directly - reach it via Lease -> Unit -> Property."""
@@ -47,20 +52,15 @@ def generate_invoice_number(db):
 
 
 def _create_invoice_for_lease(
-    lease: Lease,
-    billing_period_start,
-    billing_period_end,
-    due_date,
-    db: DbSession,
-    other_charges: float = 0,
-    water_reading_id: uuid.UUID | None = None,
+    lease: Lease, billing_period_start, billing_period_end, due_date, db: DbSession,
+    other_charges: float = 0, water_reading_id: uuid.UUID | None = None,
 ) -> Invoice | None:
-    """
-    Shared invoice-creation logic, used by both the single-invoice endpoint and
-    the bulk generator - same rent/garbage/water derivation, same duplicate-month
-    check, same carried_balance rollover either way. Returns None (not an error)
-    if this lease already has an invoice for this billing month.
-    """
+    if lease.billing_start_date and billing_period_start < lease.billing_start_date:
+        raise BillingNotYetStartedError(
+            f"This lease's billing start date is {lease.billing_start_date}; "
+            f"can't generate an invoice for a period before that."
+        )
+
     duplicate = (
         db.query(Invoice)
         .filter(
@@ -83,8 +83,6 @@ def _create_invoice_for_lease(
         if reading and reading.unit_id == lease.unit_id:
             water_amount = float(reading.amount)
     else:
-        # Bulk mode (no specific reading passed in): auto-pick the latest
-        # reading for this unit that hasn't already been billed on another invoice
         used_reading_ids = {
             row[0] for row in db.query(Invoice.water_reading_id)
             .filter(Invoice.lease_id == lease.id, Invoice.water_reading_id.isnot(None))
@@ -106,10 +104,16 @@ def _create_invoice_for_lease(
         .order_by(Invoice.billing_period_start.desc())
         .first()
     )
-    # If this is the tenant's first invoice, carry forward any pre-existing
-    # balance they had before joining the system (rent/water arrears from
-    # their previous records). After that, normal invoice-to-invoice carrying applies.
     carried_balance = last_invoice.balance if last_invoice else float(lease.opening_balance or 0)
+
+    is_first_invoice = last_invoice is None
+    deposit_amount_for_invoice = 0.0
+    if (
+        is_first_invoice
+        and lease.lease_origin == LeaseOrigin.new_tenancy
+        and lease.deposit_billing_status == DepositBillingStatus.pending
+    ):
+        deposit_amount_for_invoice = float(lease.deposit_outstanding)
 
     invoice = Invoice(
         lease_id=lease.id,
@@ -118,6 +122,7 @@ def _create_invoice_for_lease(
         billing_period_end=billing_period_end,
         due_date=due_date,
         rent_amount=rent_amount,
+        deposit_amount=deposit_amount_for_invoice,
         garbage_amount=garbage_amount,
         water_amount=water_amount,
         other_charges=other_charges,
@@ -125,6 +130,10 @@ def _create_invoice_for_lease(
         carried_balance=carried_balance,
     )
     db.add(invoice)
+
+    if deposit_amount_for_invoice > 0:
+        lease.deposit_billing_status = DepositBillingStatus.invoiced
+
     return invoice
 
 
@@ -192,13 +201,18 @@ def generate_monthly_invoices(payload: BulkInvoiceGenerate, db: DbSession, org: 
     skipped_count = 0
 
     for lease in active_leases:
-        invoice = _create_invoice_for_lease(
-            lease=lease,
-            billing_period_start=payload.billing_period_start,
-            billing_period_end=payload.billing_period_end,
-            due_date=payload.due_date,
-            db=db,
-        )
+        try:
+            invoice = _create_invoice_for_lease(
+                lease=lease,
+                billing_period_start=payload.billing_period_start,
+                billing_period_end=payload.billing_period_end,
+                due_date=payload.due_date,
+                db=db,
+            )
+        except BillingNotYetStartedError:
+            skipped_count += 1
+            continue
+
         if invoice is None:
             skipped_count += 1
         else:
@@ -281,15 +295,19 @@ def create_invoice(payload: InvoiceCreate, db: DbSession, org: CurrentOrg):
     if not lease:
         raise HTTPException(status_code=404, detail="Lease not found")
 
-    invoice = _create_invoice_for_lease(
-        lease=lease,
-        billing_period_start=payload.billing_period_start,
-        billing_period_end=payload.billing_period_end,
-        due_date=payload.due_date,
-        db=db,
-        other_charges=payload.other_charges,
-        water_reading_id=payload.water_reading_id,
+    try:
+        invoice = _create_invoice_for_lease(
+            lease=lease,
+            billing_period_start=payload.billing_period_start,
+            billing_period_end=payload.billing_period_end,
+            due_date=payload.due_date,
+            db=db,
+            other_charges=payload.other_charges,
+            water_reading_id=payload.water_reading_id,
     )
+    except BillingNotYetStartedError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
     if invoice is None:
         raise HTTPException(status_code=409, detail="This lease already has an invoice for that month")
 
@@ -301,7 +319,26 @@ def create_invoice(payload: InvoiceCreate, db: DbSession, org: CurrentOrg):
     return invoice
 
 
+@router.post("/{invoice_id}/bill-outstanding-deposit", response_model=InvoiceRead)
+def bill_outstanding_deposit(invoice_id: uuid.UUID, db: DbSession, org: CurrentOrg):
+    """The only way a migrated tenant's historical deposit shortfall gets added
+    to an invoice - always an explicit landlord action, never automatic."""
+    invoice = _org_scoped_invoice_query(db, org.id).filter(Invoice.id == invoice_id).first()
+    if not invoice:
+        raise HTTPException(status_code=404, detail="Invoice not found")
 
+    lease = invoice.lease
+    outstanding = lease.deposit_outstanding
+    if outstanding <= 0:
+        raise HTTPException(status_code=400, detail="This lease has no outstanding deposit to bill")
+    if float(invoice.deposit_amount or 0) > 0:
+        raise HTTPException(status_code=400, detail="This invoice already has a deposit charge")
+
+    invoice.deposit_amount = outstanding
+    lease.deposit_billing_status = DepositBillingStatus.invoiced
+    db.commit()
+    db.refresh(invoice)
+    return invoice
 
 
 @router.put("/{invoice_id}", response_model=InvoiceRead)
@@ -314,6 +351,7 @@ def update_invoice(invoice_id: uuid.UUID, payload: InvoiceUpdate, db: DbSession,
         setattr(invoice, field, value)
 
     return save(db, invoice)
+
 
 
 @router.delete("/{invoice_id}", status_code=204)

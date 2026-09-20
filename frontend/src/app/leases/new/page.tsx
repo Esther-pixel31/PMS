@@ -25,7 +25,6 @@ export default function RelocateTenantPage() {
   const [units, setUnits] = useState<UnitDetailed[]>([]);
   const [propertyId, setPropertyId] = useState("");
   const [unitId, setUnitId] = useState("");
-  const [openingBalance, setOpeningBalance] = useState("");
 
   const [moveDate, setMoveDate] = useState(new Date().toISOString().slice(0, 10));
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +81,6 @@ export default function RelocateTenantPage() {
         tenant_id: tenantId,
         new_unit_id: unitId,
         move_date: moveDate,
-        opening_balance: openingBalance || "0",
       });
       await apiFetch(`/leases/relocate?${params.toString()}`, { method: "POST" });
       router.push("/leases");
@@ -170,23 +168,6 @@ export default function RelocateTenantPage() {
                   </select>
                 </div>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                  Opening Balance (KES) <span className="text-gray-400 font-normal">— optional</span>
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={openingBalance}
-                  onChange={(e) => setOpeningBalance(e.target.value)}
-                  placeholder="0"
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                />
-                <p className="text-xs text-gray-400 mt-1">
-                  If this tenant already owed rent, water, or other charges before you started using this
-                  system, enter the amount here — it will show as carried balance on their first invoice.
-                </p>
-              </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Move Date</label>
@@ -241,6 +222,10 @@ export default function RelocateTenantPage() {
               <p className="text-sm text-gray-500">
                 Their old unit becomes vacant automatically, and the new one becomes occupied — no separate
                 "End Lease" step needed.
+              </p>
+              <p className="text-sm text-gray-500 mt-2">
+                Their deposit and any outstanding balance carry forward automatically to the new unit —
+                nothing to enter manually, and no new deposit is charged.
               </p>
             </div>
           </div>

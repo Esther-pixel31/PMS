@@ -4,14 +4,14 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Plus, FileText, Home, User, LogOut, Bell, RefreshCw,
-  Paperclip, Download, Trash2, X,
+  Paperclip, Download, Trash2, X, DollarSign,
 } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
 import { apiFetch } from "@/lib/api";
 import { getToken } from "@/lib/auth";
-import type { Lease, Tenant, UnitDetailed, DepositStatus, LeaseDocument } from "@/lib/types";
+import type { Lease, Tenant, UnitDetailed, DepositCustodyStatus, LeaseDocument, Invoice } from "@/lib/types";
 
 const STATUS_STYLES: Record<string, string> = {
   active: "bg-green-50 text-green-600",
@@ -27,12 +27,40 @@ const STATUS_LABELS: Record<string, string> = {
   terminated: "Terminated",
 };
 
+const DEPOSIT_BILLING_STYLES: Record<string, string> = {
+  not_required: "bg-gray-100 text-gray-500",
+  pending: "bg-amber-50 text-amber-600",
+  invoiced: "bg-blue-50 text-blue-600",
+  paid: "bg-green-50 text-green-600",
+};
+
+const DEPOSIT_CUSTODY_STYLES: Record<string, string> = {
+  not_held: "bg-gray-100 text-gray-500",
+  held: "bg-green-50 text-green-600",
+  returned: "bg-gray-100 text-gray-500",
+  partially_returned: "bg-amber-50 text-amber-600",
+  withheld: "bg-red-50 text-red-600",
+};
+
+const DEPOSIT_LABELS: Record<string, string> = {
+  not_required: "Not Required",
+  pending: "Pending",
+  invoiced: "Invoiced",
+  paid: "Paid",
+  not_held: "Not Held",
+  held: "Held",
+  returned: "Returned",
+  partially_returned: "Partial Return",
+  withheld: "Withheld",
+};
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
 export default function LeasesPage() {
   const [leases, setLeases] = useState<Lease[]>([]);
   const [tenants, setTenants] = useState<Tenant[]>([]);
   const [units, setUnits] = useState<UnitDetailed[]>([]);
+  const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,18 +68,21 @@ export default function LeasesPage() {
   const [moveOutModalLease, setMoveOutModalLease] = useState<Lease | null>(null);
   const [renewModalLease, setRenewModalLease] = useState<Lease | null>(null);
   const [docsModalLease, setDocsModalLease] = useState<Lease | null>(null);
+  const [billingDepositLeaseId, setBillingDepositLeaseId] = useState<string | null>(null);
 
   async function loadData() {
     setLoading(true);
     try {
-      const [l, t, u] = await Promise.all([
+      const [l, t, u, i] = await Promise.all([
         apiFetch<Lease[]>("/leases/"),
         apiFetch<Tenant[]>("/tenants/"),
         apiFetch<UnitDetailed[]>("/units/detailed"),
+        apiFetch<Invoice[]>("/invoices/"),
       ]);
       setLeases(l);
       setTenants(t);
       setUnits(u);
+      setInvoices(i);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load leases");
     } finally {
@@ -69,6 +100,33 @@ export default function LeasesPage() {
   function unitInfo(id: string) {
     const u = units.find((u) => u.id === id);
     return u ? `${u.property_name} - ${u.house_number}` : "-";
+  }
+
+  async function handleBillOutstandingDeposit(lease: Lease) {
+    const leaseInvoices = invoices.filter((inv) => inv.lease_id === lease.id);
+    if (leaseInvoices.length === 0) {
+      alert("This tenant has no invoices yet — generate one first before billing their outstanding deposit.");
+      return;
+    }
+    const target = leaseInvoices
+      .filter((inv) => !inv.deposit_amount || inv.deposit_amount === 0)
+      .sort((a, b) => b.billing_period_start.localeCompare(a.billing_period_start))[0];
+
+    if (!target) {
+      alert("Every invoice for this tenant already has a deposit charge on it.");
+      return;
+    }
+
+    setBillingDepositLeaseId(lease.id);
+    try {
+      await apiFetch(`/invoices/${target.id}/bill-outstanding-deposit`, { method: "POST" });
+      loadData();
+      alert("Outstanding deposit added to their invoice.");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Failed to bill outstanding deposit");
+    } finally {
+      setBillingDepositLeaseId(null);
+    }
   }
 
   return (
@@ -111,6 +169,7 @@ export default function LeasesPage() {
                   <th className="px-6 py-3 font-medium">Start Date</th>
                   <th className="px-6 py-3 font-medium">End Date</th>
                   <th className="px-6 py-3 font-medium">Status</th>
+                  <th className="px-6 py-3 font-medium">Deposit</th>
                   <th className="px-6 py-3 font-medium text-right">Actions</th>
                 </tr>
               </thead>
@@ -138,14 +197,35 @@ export default function LeasesPage() {
                         {STATUS_LABELS[lease.status]}
                       </span>
                     </td>
+                    <td className="px-6 py-4">
+                      <div className="flex flex-col gap-1">
+                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full w-fit ${DEPOSIT_BILLING_STYLES[lease.deposit_billing_status]}`}>
+                          {DEPOSIT_LABELS[lease.deposit_billing_status]}
+                        </span>
+                        {lease.deposit_custody_status !== "not_held" && (
+                          <span className={`text-xs font-medium px-2 py-0.5 rounded-full w-fit ${DEPOSIT_CUSTODY_STYLES[lease.deposit_custody_status]}`}>
+                            {DEPOSIT_LABELS[lease.deposit_custody_status]}
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-3">
+                      <div className="flex items-center justify-end gap-3 flex-wrap">
                         <button
                           onClick={() => setDocsModalLease(lease)}
                           className="flex items-center gap-1.5 text-xs text-gray-500 hover:text-gray-700 font-medium"
                         >
                           <Paperclip size={13} /> Documents
                         </button>
+                        {lease.deposit_outstanding > 0 && lease.deposit_billing_status !== "paid" && (
+                          <button
+                            onClick={() => handleBillOutstandingDeposit(lease)}
+                            disabled={billingDepositLeaseId === lease.id}
+                            className="flex items-center gap-1.5 text-xs text-purple-600 hover:text-purple-700 font-medium disabled:opacity-50"
+                          >
+                            <DollarSign size={13} /> {billingDepositLeaseId === lease.id ? "Billing..." : "Bill Deposit"}
+                          </button>
+                        )}
                         {lease.status === "active" && lease.end_date && (
                           <button
                             onClick={() => setRenewModalLease(lease)}
@@ -192,7 +272,6 @@ export default function LeasesPage() {
         <MoveOutModal
           lease={moveOutModalLease}
           tenantName={tenantName(moveOutModalLease.tenant_id)}
-          depositAmount={moveOutModalLease.deposit_amount}
           onClose={() => setMoveOutModalLease(null)}
           onDone={() => { setMoveOutModalLease(null); loadData(); }}
         />
@@ -278,17 +357,18 @@ function GiveNoticeModal({
 }
 
 function MoveOutModal({
-  lease, tenantName, depositAmount, onClose, onDone,
-}: { lease: Lease; tenantName: string; depositAmount: number | null; onClose: () => void; onDone: () => void }) {
+  lease, tenantName, onClose, onDone,
+}: { lease: Lease; tenantName: string; onClose: () => void; onDone: () => void }) {
   const [endDate, setEndDate] = useState(lease.planned_move_out_date || new Date().toISOString().slice(0, 10));
-  const [depositStatus, setDepositStatus] = useState<DepositStatus>("returned");
-  const [returnedAmount, setReturnedAmount] = useState(depositAmount?.toString() || "");
+  const [depositCustodyStatus, setDepositCustodyStatus] = useState<DepositCustodyStatus>("returned");
+  const [returnedAmount, setReturnedAmount] = useState(lease.deposit_held_amount?.toString() || "");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const needsAmount = depositStatus === "returned" || depositStatus === "partially_returned";
-  const needsNotes = depositStatus === "partially_returned" || depositStatus === "withheld";
+  const depositIsHeld = lease.deposit_custody_status === "held";
+  const needsAmount = depositCustodyStatus === "returned" || depositCustodyStatus === "partially_returned";
+  const needsNotes = depositCustodyStatus === "partially_returned" || depositCustodyStatus === "withheld";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -299,8 +379,8 @@ function MoveOutModal({
         method: "PATCH",
         body: JSON.stringify({
           end_date: endDate,
-          deposit_status: depositStatus,
-          deposit_returned_amount: needsAmount ? Number(returnedAmount) : null,
+          deposit_custody_status: depositIsHeld ? depositCustodyStatus : undefined,
+          deposit_returned_amount: depositIsHeld && needsAmount ? Number(returnedAmount) : null,
           inspection_notes: notes || null,
         }),
       });
@@ -317,7 +397,7 @@ function MoveOutModal({
       <div className="bg-white rounded-2xl p-6 w-full max-w-md">
         <h3 className="font-bold text-gray-900 mb-1">Record Move-Out & Inspection</h3>
         <p className="text-sm text-gray-500 mb-5">
-          {tenantName} — deposit on file: {depositAmount ? `KES ${depositAmount.toLocaleString()}` : "none recorded"}
+          {tenantName} — deposit: {depositIsHeld ? `KES ${(lease.deposit_held_amount ?? 0).toLocaleString()} held` : "not currently held"}
         </p>
 
         {error && <div className="bg-red-50 text-red-600 text-sm rounded-lg px-4 py-2.5 mb-4">{error}</div>}
@@ -334,46 +414,54 @@ function MoveOutModal({
             />
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">Deposit Decision</label>
-            <select
-              value={depositStatus}
-              onChange={(e) => setDepositStatus(e.target.value as DepositStatus)}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
-            >
-              <option value="returned">Return in full — no damage found</option>
-              <option value="partially_returned">Partial return — some deductions</option>
-              <option value="withheld">Withhold entirely — damage exceeds deposit</option>
-            </select>
-          </div>
+          {depositIsHeld ? (
+            <>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Deposit Decision</label>
+                <select
+                  value={depositCustodyStatus}
+                  onChange={(e) => setDepositCustodyStatus(e.target.value as DepositCustodyStatus)}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
+                >
+                  <option value="returned">Return in full — no damage found</option>
+                  <option value="partially_returned">Partial return — some deductions</option>
+                  <option value="withheld">Withhold entirely — damage exceeds deposit</option>
+                </select>
+              </div>
 
-          {needsAmount && (
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Amount to Return (KES)</label>
-              <input
-                type="number"
-                min={0}
-                required
-                value={returnedAmount}
-                onChange={(e) => setReturnedAmount(e.target.value)}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-              />
+              {needsAmount && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Amount to Return (KES)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    required
+                    value={returnedAmount}
+                    onChange={(e) => setReturnedAmount(e.target.value)}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Inspection Notes {needsNotes && <span className="text-red-500">*</span>}
+                </label>
+                <textarea
+                  required={needsNotes}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  rows={3}
+                  placeholder={needsNotes ? "Describe the damage and reason for deduction — this will be visible to the tenant" : "Optional notes"}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                />
+              </div>
+            </>
+          ) : (
+            <div className="bg-gray-50 rounded-lg px-4 py-3 text-sm text-gray-500">
+              This lease's deposit isn't marked as held, so there's nothing to return or withhold — the lease will simply be closed.
             </div>
           )}
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1.5">
-              Inspection Notes {needsNotes && <span className="text-red-500">*</span>}
-            </label>
-            <textarea
-              required={needsNotes}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={3}
-              placeholder={needsNotes ? "Describe the damage and reason for deduction — this will be visible to the tenant" : "Optional notes"}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-            />
-          </div>
 
           <div className="flex gap-3 pt-2">
             <button

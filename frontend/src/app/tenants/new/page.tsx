@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { User, Mail, Phone, Briefcase, IdCard, Building2, Home, Lightbulb } from "lucide-react";
+import { User, Mail, Phone, Briefcase, IdCard, Building2, Home, Lightbulb, UserPlus, History } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
 import { apiFetch } from "@/lib/api";
-import type { Property, UnitDetailed } from "@/lib/types";
+import type { Property, UnitDetailed, LeaseOrigin } from "@/lib/types";
 
 export default function NewTenantPage() {
   const router = useRouter();
@@ -23,6 +23,10 @@ export default function NewTenantPage() {
   const [profession, setProfession] = useState("");
   const [openingBalance, setOpeningBalance] = useState("");
   const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
+
+  const [leaseOrigin, setLeaseOrigin] = useState<LeaseOrigin>("new_tenancy");
+  const [billingStartDate, setBillingStartDate] = useState(new Date().toISOString().slice(0, 10));
+  const [depositHeldAmount, setDepositHeldAmount] = useState("");
 
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -45,6 +49,7 @@ export default function NewTenantPage() {
 
   const selectedProperty = properties.find((p) => p.id === propertyId);
   const selectedUnit = units.find((u) => u.id === unitId);
+  const isMigrated = leaseOrigin === "migrated_existing";
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -52,7 +57,6 @@ export default function NewTenantPage() {
     setSubmitting(true);
 
     try {
-      // Step 1: create the tenant record
       const tenant = await apiFetch<{ id: string }>("/tenants/", {
         method: "POST",
         body: JSON.stringify({
@@ -64,7 +68,6 @@ export default function NewTenantPage() {
         }),
       });
 
-      // Step 2: create the lease, assigning them to the chosen unit
       await apiFetch("/leases/", {
         method: "POST",
         body: JSON.stringify({
@@ -72,6 +75,9 @@ export default function NewTenantPage() {
           tenant_id: tenant.id,
           start_date: startDate,
           opening_balance: openingBalance ? Number(openingBalance) : 0,
+          lease_origin: leaseOrigin,
+          billing_start_date: isMigrated ? billingStartDate : null,
+          deposit_held_amount: isMigrated ? Number(depositHeldAmount || 0) : 0,
         }),
       });
 
@@ -107,7 +113,38 @@ export default function NewTenantPage() {
             {error && <div className="bg-red-50 text-red-600 text-sm rounded-lg px-4 py-2.5 mb-4">{error}</div>}
 
             <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Property + Unit selection first */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Is this a new tenancy or an existing tenant?</label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setLeaseOrigin("new_tenancy")}
+                    className={`flex items-center gap-2 border rounded-lg px-4 py-3 text-sm text-left transition-colors ${
+                      leaseOrigin === "new_tenancy" ? "border-blue-500 bg-blue-50 text-blue-700" : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                    }`}
+                  >
+                    <UserPlus size={16} className={leaseOrigin === "new_tenancy" ? "text-blue-600" : "text-gray-400"} />
+                    <div>
+                      <p className="font-medium">New Tenancy</p>
+                      <p className="text-xs opacity-70">A genuinely new move-in</p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLeaseOrigin("migrated_existing")}
+                    className={`flex items-center gap-2 border rounded-lg px-4 py-3 text-sm text-left transition-colors ${
+                      isMigrated ? "border-blue-500 bg-blue-50 text-blue-700" : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                    }`}
+                  >
+                    <History size={16} className={isMigrated ? "text-blue-600" : "text-gray-400"} />
+                    <div>
+                      <p className="font-medium">Existing Tenant</p>
+                      <p className="text-xs opacity-70">Entering them into the system now</p>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">Property</label>
@@ -215,8 +252,7 @@ export default function NewTenantPage() {
                     className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                   />
                   <p className="text-xs text-gray-400 mt-1">
-                    If this tenant already owed rent, water, or other charges from before you started using this system,
-                    enter the total amount here — it will be added to their first invoice.
+                    Any rent, water, or other charges they already owed before joining this system.
                   </p>
                 </div>
                 <div>
@@ -228,8 +264,48 @@ export default function NewTenantPage() {
                     onChange={(e) => setStartDate(e.target.value)}
                     className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                   />
+                  <p className="text-xs text-gray-400 mt-1">
+                    {isMigrated
+                      ? "Their real, historical move-in date — this stays accurate even if it's years ago."
+                      : "When they're actually moving in."}
+                  </p>
                 </div>
               </div>
+
+              {isMigrated && (
+                <div className="bg-amber-50 border border-amber-100 rounded-xl p-4 space-y-4">
+                  <p className="text-sm font-medium text-amber-800">Existing Tenant Details</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Billing Start Date</label>
+                      <input
+                        type="date"
+                        required={isMigrated}
+                        value={billingStartDate}
+                        onChange={(e) => setBillingStartDate(e.target.value)}
+                        className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">
+                        When you'll start billing them through this system. Prevents accidentally generating invoices for periods before they joined.
+                      </p>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Deposit Already Held (KES)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={depositHeldAmount}
+                        onChange={(e) => setDepositHeldAmount(e.target.value)}
+                        placeholder="0"
+                        className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">
+                        How much of their deposit you already hold, if any. This won't be auto-billed on their first invoice.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="flex gap-3 pt-2">
                 <button
@@ -292,11 +368,17 @@ export default function NewTenantPage() {
                 Only vacant house numbers show up here. Once you admit this tenant, that unit
                 automatically becomes occupied.
               </p>
-              <p className="text-sm text-gray-500 mt-2">
-                Onboarding a tenant who moved in a while ago? An approximate move-in date is fine
-                — it&apos;s just for record-keeping and doesn&apos;t affect rent, garbage, or
-                water charges.
-              </p>
+              {!isMigrated ? (
+                <p className="text-sm text-gray-500 mt-2">
+                  As a new tenancy, their unit's deposit amount will automatically appear on their
+                  first invoice alongside rent.
+                </p>
+              ) : (
+                <p className="text-sm text-gray-500 mt-2">
+                  As an existing tenant, their deposit won't be automatically billed — only what
+                  you explicitly bill later, if anything is still outstanding.
+                </p>
+              )}
             </div>
           </div>
         </div>

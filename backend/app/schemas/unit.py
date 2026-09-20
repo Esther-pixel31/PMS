@@ -45,3 +45,13 @@ class UnitRead(UnitCreate, ReadSchema):
 class UnitReadDetailed(UnitRead):
     """Same as UnitRead but with the parent property's name - for list views."""
     property_name: str
+
+class UnitBulkItem(UnitBase):
+    """One unit in a bulk unit creation request."""
+    house_number: str
+
+
+class UnitBulkCreate(BaseModel):
+    property_id: uuid.UUID
+    units: list[UnitBulkItem]
+    

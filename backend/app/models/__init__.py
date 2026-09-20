@@ -43,3 +43,4 @@ __all__ = [
     'Notification'
 
 ]
+from app.models.payment_allocation import PaymentAllocation
