@@ -21,9 +21,17 @@ CHARGE_FIELD_MAP = {
 }
 
 DEFAULT_MONTHLY_PRIORITY = [
-    ChargeType.water, ChargeType.electricity, ChargeType.garbage,
-    ChargeType.parking, ChargeType.security, ChargeType.internet,
-    ChargeType.other_recurring, ChargeType.rent,
+    ChargeType.water,
+    ChargeType.electricity,
+    ChargeType.garbage,
+    ChargeType.parking,
+    ChargeType.security,
+    ChargeType.internet,
+    ChargeType.other_recurring,
+    ChargeType.rent,
+    ChargeType.penalty,
+    ChargeType.other_charges,
+    ChargeType.carried_balance,
 ]
 
 

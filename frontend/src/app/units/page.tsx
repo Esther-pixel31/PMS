@@ -186,6 +186,8 @@ function EditUnitModal({
   const [rent, setRent] = useState(unit.rent.toString());
   const [garbageFee, setGarbageFee] = useState((unit.garbage_fee ?? 0).toString());
   const [depositAmount, setDepositAmount] = useState((unit.deposit_amount ?? 0).toString());
+  const [penaltyFeePerDay, setPenaltyFeePerDay] = useState((unit.penalty_fee_per_day ?? 0).toString());
+  const [penaltyGraceDays, setPenaltyGraceDays] = useState((unit.penalty_grace_days ?? 0).toString());
   const [parkingFee, setParkingFee] = useState((unit.parking_fee ?? 0).toString());
   const [securityFee, setSecurityFee] = useState((unit.security_fee ?? 0).toString());
   const [internetFee, setInternetFee] = useState((unit.internet_fee ?? 0).toString());
@@ -193,7 +195,7 @@ function EditUnitModal({
   const [otherRecurringDescription, setOtherRecurringDescription] = useState(
     unit.other_recurring_description ?? ""
   );
-  const [status, setStatus] = useState(unit.status);
+  const [status] = useState(unit.status);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -219,17 +221,18 @@ function EditUnitModal({
       await apiFetch(`/units/${unit.id}`, {
         method: "PUT",
         body: JSON.stringify({
-          house_number: houseNumber,
-          rent: Number(rent),
-          garbage_fee: Number(garbageFee),
-          deposit_amount: Number(depositAmount),
-          parking_fee: Number(parkingFee),
-          security_fee: Number(securityFee),
-          internet_fee: Number(internetFee),
-          other_recurring_fee: Number(otherRecurringFee),
-          other_recurring_description: otherRecurringDescription.trim() || null,
-          status,
-        }),
+        house_number: houseNumber,
+        rent: Number(rent),
+        garbage_fee: Number(garbageFee),
+        deposit_amount: Number(depositAmount),
+        penalty_fee_per_day: Number(penaltyFeePerDay || 0),
+        penalty_grace_days: Number(penaltyGraceDays || 0),
+        parking_fee: Number(parkingFee),
+        security_fee: Number(securityFee),
+        internet_fee: Number(internetFee),
+        other_recurring_fee: Number(otherRecurringFee),
+        other_recurring_description: otherRecurringDescription.trim() || null,
+      }),
       });
       onDone();
     } catch (err) {
@@ -255,19 +258,60 @@ function EditUnitModal({
                 className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Status</label>
-              <select value={status} onChange={(e) => setStatus(e.target.value as UnitDetailed["status"])}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white">
-                <option value="vacant">Vacant</option>
-                <option value="occupied">Occupied</option>
-                <option value="under_maintenance">Under Maintenance</option>
-              </select>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                Status
+              </label>
+
+              <div className="w-full border border-gray-200 bg-gray-50 rounded-lg px-3 py-2.5 text-sm text-gray-600">
+                {status === "occupied"
+                  ? "Occupied"
+                  : status === "under_maintenance"
+                    ? "Under Maintenance"
+                    : "Vacant"}
+              </div>
+
+              <p className="text-xs text-gray-400 mt-1">
+                Status is managed automatically by the tenancy.
+              </p>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Rent (KES)</label>
               <input type="number" min={0} required value={rent} onChange={(e) => setRent(e.target.value)}
                 className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
             </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Penalty per Day (KES)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={penaltyFeePerDay}
+                  onChange={(e) => setPenaltyFeePerDay(e.target.value)}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                />
+                <p className="text-xs text-gray-400 mt-1">
+                  Enter 0 if this unit does not charge late-payment penalties.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Penalty Grace Days
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={penaltyGraceDays}
+                  onChange={(e) => setPenaltyGraceDays(e.target.value)}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                />
+                <p className="text-xs text-gray-400 mt-1">
+                  Number of days after the due date before the penalty starts.
+                </p>
+              </div>
             {showGarbage && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Garbage / Rates (KES)</label>

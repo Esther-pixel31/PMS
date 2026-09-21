@@ -1,16 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { User, Mail, Phone, Briefcase, IdCard, Building2, Home, Lightbulb, UserPlus, History } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
 import { apiFetch } from "@/lib/api";
-import type { Property, UnitDetailed, LeaseOrigin } from "@/lib/types";
+import type { Property, UnitDetailed, LeaseOrigin, Tenant } from "@/lib/types";
 
 export default function NewTenantPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const existingTenantId = searchParams.get("existing_tenant_id");
+  const isAssigningUnit = Boolean(existingTenantId);
   const [properties, setProperties] = useState<Property[]>([]);
   const [units, setUnits] = useState<UnitDetailed[]>([]);
   const [propertyId, setPropertyId] = useState("");
@@ -30,10 +33,35 @@ export default function NewTenantPage() {
 
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [loadingTenant, setLoadingTenant] = useState(false);
 
   useEffect(() => {
     apiFetch<Property[]>("/properties/").then(setProperties).catch(() => {});
   }, []);
+
+  useEffect(() => {
+  if (!existingTenantId) return;
+
+  setLoadingTenant(true);
+  setError(null);
+
+  apiFetch<Tenant>(`/tenants/${existingTenantId}`)
+    .then((tenant) => {
+      setFullName(tenant.full_name);
+      setEmail(tenant.email || "");
+      setPhone(tenant.phone || "");
+      setIdNumber(tenant.id_number || "");
+      setProfession(tenant.profession || "");
+    })
+    .catch((err) => {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load existing tenant"
+      );
+    })
+    .finally(() => setLoadingTenant(false));
+}, [existingTenantId]);
 
   useEffect(() => {
     if (!propertyId) {
@@ -52,11 +80,14 @@ export default function NewTenantPage() {
   const isMigrated = leaseOrigin === "migrated_existing";
 
   async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSubmitting(true);
+  e.preventDefault();
+  setError(null);
+  setSubmitting(true);
 
-    try {
+  try {
+    let tenantId = existingTenantId;
+
+    if (!tenantId) {
       const tenant = await apiFetch<{ id: string }>("/tenants/", {
         method: "POST",
         body: JSON.stringify({
@@ -68,32 +99,42 @@ export default function NewTenantPage() {
         }),
       });
 
-      await apiFetch("/leases/", {
-        method: "POST",
-        body: JSON.stringify({
-          unit_id: unitId,
-          tenant_id: tenant.id,
-          start_date: startDate,
-          opening_balance: openingBalance ? Number(openingBalance) : 0,
-          lease_origin: leaseOrigin,
-          billing_start_date: isMigrated ? billingStartDate : null,
-          deposit_held_amount: isMigrated ? Number(depositHeldAmount || 0) : 0,
-        }),
-      });
-
-      router.push("/tenants");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to admit tenant");
-    } finally {
-      setSubmitting(false);
+      tenantId = tenant.id;
     }
-  }
 
+    await apiFetch("/leases/", {
+      method: "POST",
+      body: JSON.stringify({
+        unit_id: unitId,
+        tenant_id: tenantId,
+        start_date: startDate,
+        opening_balance: openingBalance ? Number(openingBalance) : 0,
+        lease_origin: leaseOrigin,
+        billing_start_date: isMigrated ? billingStartDate : null,
+        deposit_held_amount: isMigrated
+          ? Number(depositHeldAmount || 0)
+          : 0,
+      }),
+    });
+
+    router.push("/tenants");
+  } catch (err) {
+    setError(
+      err instanceof Error
+        ? err.message
+        : isAssigningUnit
+          ? "Failed to assign unit"
+          : "Failed to admit tenant"
+    );
+  } finally {
+    setSubmitting(false);
+  }
+}
   return (
     <div>
       <TopBar />
       <Breadcrumbs
-        items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Tenants", href: "/tenants" }, { label: "New Tenant" }]}
+        items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Tenants", href: "/tenants" }, { label: isAssigningUnit ? "Assign Unit" : "New Tenant" }]}
         left={<PageGreeting />}
       />
 
@@ -105,14 +146,22 @@ export default function NewTenantPage() {
                 <User size={20} className="text-blue-600" />
               </div>
               <div>
-                <h2 className="font-bold text-gray-900">Admit a New Tenant</h2>
-                <p className="text-sm text-gray-500">Assign them to a house number as you add them</p>
+                <h2 className="font-bold text-gray-900">
+                  {isAssigningUnit ? "Assign Another Unit" : "Admit a New Tenant"}
+                </h2>
+
+                <p className="text-sm text-gray-500">
+                  {isAssigningUnit
+                    ? `Create another tenancy for ${fullName || "this tenant"}`
+                    : "Assign them to a house number as you add them"}
+                </p>
               </div>
             </div>
 
             {error && <div className="bg-red-50 text-red-600 text-sm rounded-lg px-4 py-2.5 mb-4">{error}</div>}
 
             <form onSubmit={handleSubmit} className="space-y-5">
+            {!isAssigningUnit && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Is this a new tenancy or an existing tenant?</label>
                 <div className="grid grid-cols-2 gap-3">
@@ -144,7 +193,7 @@ export default function NewTenantPage() {
                   </button>
                 </div>
               </div>
-
+              )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">Property</label>
@@ -183,94 +232,146 @@ export default function NewTenantPage() {
                   </select>
                 </div>
               </div>
-
+            
               <hr className="border-gray-100" />
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Full Name</label>
-                <input
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Vincent Olagu"
-                  className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
+                {/* Existing tenant summary when assigning another unit */}
+                {isAssigningUnit && (
+                  <div className="bg-blue-50 border border-blue-100 rounded-xl p-4">
+                    <p className="text-xs font-medium uppercase tracking-wide text-blue-500 mb-1">
+                      Existing Tenant
+                    </p>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Email</label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@example.com"
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                  />
+                    <p className="font-semibold text-gray-900">
+                      {loadingTenant ? "Loading tenant..." : fullName}
+                    </p>
+
+                    {!loadingTenant && (
+                      <div className="text-sm text-gray-500 mt-1 space-y-0.5">
+                        {phone && <p>{phone}</p>}
+                        {email && <p>{email}</p>}
+                        {idNumber && <p>ID: {idNumber}</p>}
+                        {profession && <p>{profession}</p>}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Personal details are only entered when creating a new tenant */}
+                {!isAssigningUnit && (
+                  <>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                        Full Name
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="e.g. Vincent Olagu"
+                        className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                          Email
+                        </label>
+                        <input
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="you@example.com"
+                          className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                          Phone Number
+                        </label>
+                        <input
+                          type="text"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="e.g. 0712345678"
+                          className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                          ID Number
+                        </label>
+                        <input
+                          type="text"
+                          value={idNumber}
+                          onChange={(e) => setIdNumber(e.target.value)}
+                          placeholder="e.g. 12345678"
+                          className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                          Profession
+                        </label>
+                        <input
+                          type="text"
+                          value={profession}
+                          onChange={(e) => setProfession(e.target.value)}
+                          placeholder="e.g. Teacher"
+                          className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {/* These fields belong to this specific lease/unit */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Opening Balance (KES){" "}
+                      <span className="text-gray-400 font-normal">— optional</span>
+                    </label>
+
+                    <input
+                      type="number"
+                      min={0}
+                      value={openingBalance}
+                      onChange={(e) => setOpeningBalance(e.target.value)}
+                      placeholder="0"
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                    />
+
+                    <p className="text-xs text-gray-400 mt-1">
+                      Any rent, water, or other charges already owed for this tenancy.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Move-in Date
+                    </label>
+
+                    <input
+                      type="date"
+                      required
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                    />
+
+                    <p className="text-xs text-gray-400 mt-1">
+                      {isMigrated
+                        ? "Their real, historical move-in date — this stays accurate even if it's years ago."
+                        : "When they're actually moving into this unit."}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Phone Number</label>
-                  <input
-                    type="text"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="e.g. 0712345678"
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">ID Number</label>
-                  <input
-                    type="text"
-                    value={idNumber}
-                    onChange={(e) => setIdNumber(e.target.value)}
-                    placeholder="e.g. 12345678"
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Profession</label>
-                  <input
-                    type="text"
-                    value={profession}
-                    onChange={(e) => setProfession(e.target.value)}
-                    placeholder="e.g. Teacher"
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                    Opening Balance (KES) <span className="text-gray-400 font-normal">— optional</span>
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={openingBalance}
-                    onChange={(e) => setOpeningBalance(e.target.value)}
-                    placeholder="0"
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                  />
-                  <p className="text-xs text-gray-400 mt-1">
-                    Any rent, water, or other charges they already owed before joining this system.
-                  </p>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Move-in Date</label>
-                  <input
-                    type="date"
-                    required
-                    value={startDate}
-                    onChange={(e) => setStartDate(e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                  />
-                  <p className="text-xs text-gray-400 mt-1">
-                    {isMigrated
-                      ? "Their real, historical move-in date — this stays accurate even if it's years ago."
-                      : "When they're actually moving in."}
-                  </p>
-                </div>
-              </div>
 
               {isMigrated && (
                 <div className="bg-amber-50 border border-amber-100 rounded-xl p-4 space-y-4">
@@ -310,10 +411,16 @@ export default function NewTenantPage() {
               <div className="flex gap-3 pt-2">
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || loadingTenant}
                   className="bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-medium rounded-lg px-6 py-2.5 transition-colors"
                 >
-                  {submitting ? "Admitting..." : "Admit Tenant"}
+                  {submitting
+                    ? isAssigningUnit
+                      ? "Assigning..."
+                      : "Admitting..."
+                    : isAssigningUnit
+                      ? "Assign Unit"
+                      : "Admit Tenant"}
                 </button>
                 <button
                   type="button"

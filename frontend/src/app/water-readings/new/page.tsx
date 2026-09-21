@@ -20,7 +20,7 @@ export default function NewWaterReadingPage() {
   const [previousReadingInput, setPreviousReadingInput] = useState(""); // only used on first reading
   const [lastRecordedReading, setLastRecordedReading] = useState<number | null>(null); // auto-carried value
   const [isFirstReading, setIsFirstReading] = useState<boolean | null>(null); // null = not checked yet
-  const [rate, setRate] = useState("130");
+  const [rate, setRate] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -37,6 +37,21 @@ export default function NewWaterReadingPage() {
       )
     );
   }, []);
+
+  useEffect(() => {
+    if (!propertyId) {
+      setRate("");
+      return;
+    }
+
+    const selectedProperty = properties.find(
+      (property) => property.id === propertyId
+    );
+
+    if (selectedProperty) {
+      setRate(String(selectedProperty.water_rate_per_unit));
+    }
+  }, [propertyId, properties]);
 
   useEffect(() => {
     if (!propertyId) {
@@ -102,7 +117,11 @@ export default function NewWaterReadingPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
+    if (!rate || Number(rate) <= 0) {
+      setError("The selected property does not have a valid water rate.");
+      setSubmitting(false);
+      return;
+    }
     setSubmitting(true);
     try {
       await apiFetch("/water-readings/", {
@@ -237,16 +256,13 @@ export default function NewWaterReadingPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">Rate (KES/unit)</label>
-                  <select
-                    value={rate}
-                    onChange={(e) => setRate(e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
-                  >
-                    <option value="130">130</option>
-                    <option value="150">150</option>
-                    <option value="170">170</option>
-                    <option value="200">200</option>
-                  </select>
+                  <input
+                    type="text"
+                    value={rate ? `KES ${Number(rate).toLocaleString()} / unit` : ""}
+                    readOnly
+                    placeholder="Select a property"
+                    className="w-full border border-gray-200 bg-gray-50 rounded-lg px-3 py-2.5 text-sm text-gray-600 cursor-not-allowed"
+                  />
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">Reading Date</label>

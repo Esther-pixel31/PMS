@@ -10,6 +10,7 @@ import { apiFetch } from "@/lib/api";
 import type { Property, UnitDetailed, Tenant, Lease } from "@/lib/types";
 
 interface ActiveTenantOption {
+  lease_id: string;
   tenant_id: string;
   tenant_name: string;
   current_unit: string;
@@ -19,7 +20,7 @@ interface ActiveTenantOption {
 export default function RelocateTenantPage() {
   const router = useRouter();
   const [activeTenants, setActiveTenants] = useState<ActiveTenantOption[]>([]);
-  const [tenantId, setTenantId] = useState("");
+  const [leaseId, setLeaseId] = useState("");
 
   const [properties, setProperties] = useState<Property[]>([]);
   const [units, setUnits] = useState<UnitDetailed[]>([]);
@@ -46,11 +47,12 @@ export default function RelocateTenantPage() {
           const unit = allUnits.find((u) => u.id === lease.unit_id);
           if (tenant && unit) {
             options.push({
-              tenant_id: tenant.id,
-              tenant_name: tenant.full_name,
-              current_unit: unit.house_number,
-              current_property: unit.property_name,
-            });
+            lease_id: lease.id,
+            tenant_id: tenant.id,
+            tenant_name: tenant.full_name,
+            current_unit: unit.house_number,
+            current_property: unit.property_name,
+          });
           }
         });
       setActiveTenants(options);
@@ -69,7 +71,7 @@ export default function RelocateTenantPage() {
     setUnitId("");
   }, [propertyId]);
 
-  const selectedTenant = activeTenants.find((t) => t.tenant_id === tenantId);
+  const selectedTenant = activeTenants.find((t) => t.lease_id === leaseId);
   const selectedUnit = units.find((u) => u.id === unitId);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -78,7 +80,7 @@ export default function RelocateTenantPage() {
     setSubmitting(true);
     try {
       const params = new URLSearchParams({
-        tenant_id: tenantId,
+        lease_id: leaseId,
         new_unit_id: unitId,
         move_date: moveDate,
       });
@@ -119,16 +121,16 @@ export default function RelocateTenantPage() {
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Tenant to Relocate</label>
                 <select
                   required
-                  value={tenantId}
-                  onChange={(e) => setTenantId(e.target.value)}
+                  value={leaseId}
+                  onChange={(e) => setLeaseId(e.target.value)}
                   className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
                 >
                   <option value="">Select a tenant</option>
                   {activeTenants.map((t) => (
-                    <option key={t.tenant_id} value={t.tenant_id}>
-                      {t.tenant_name} — currently at {t.current_property} / {t.current_unit}
-                    </option>
-                  ))}
+                  <option key={t.lease_id} value={t.lease_id}>
+                    {t.tenant_name} — {t.current_property} / {t.current_unit}
+                  </option>
+                ))}
                 </select>
                 {activeTenants.length === 0 && (
                   <p className="text-xs text-gray-400 mt-1">No tenants with an active lease found.</p>

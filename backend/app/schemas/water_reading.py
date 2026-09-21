@@ -17,7 +17,7 @@ class WaterReadingCreate(BaseModel):
 
 class WaterReadingUpdate(BaseModel):
     current_reading: float | None = None
-    rate_per_unit: float | None = None
+    
 
 
 class WaterReadingRead(ReadSchema):

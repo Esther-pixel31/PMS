@@ -1,6 +1,6 @@
 import uuid
 from datetime import date
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from app.schemas.base import ReadSchema
 from app.models.payment import PaymentMethod
 from app.schemas.payment_allocation import PaymentAllocationRead
@@ -36,7 +36,7 @@ class PaymentReadDetailed(PaymentRead):
     tenant_name: str
     house_number: str
     property_name: str
-    allocations: list[PaymentAllocationRead] = []
+    allocations: list[PaymentAllocationRead] = Field(default_factory=list)
 
 
 class InvoiceForPaymentDropdown(BaseModel):

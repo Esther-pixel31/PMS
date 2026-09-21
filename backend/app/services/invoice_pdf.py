@@ -301,12 +301,6 @@ def generate_invoice_pdf(invoice: Invoice) -> BytesIO:
         ])
         n += 1
 
-    charge_rows.append([
-        str(n), Paragraph("Garbage Collection Fee", desc_style), Paragraph("1", qty_style),
-        Paragraph(f"{invoice.garbage_amount:,.2f}", rate_style), Paragraph(f"{invoice.garbage_amount:,.2f}", amount_style),
-    ])
-    n += 1
-
     if invoice.water_amount:
         water_qty = f"{reading.consumption:.0f} Units" if reading else "-"
         water_rate = f"{reading.rate_per_unit:.2f}" if reading else "-"

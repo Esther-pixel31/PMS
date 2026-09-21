@@ -177,8 +177,11 @@ def delete_lease(lease_id: uuid.UUID, db: DbSession, org: CurrentOrg):
 
 @router.post("/relocate", response_model=LeaseRead)
 def relocate_tenant(
-    db: DbSession, org: CurrentOrg,
-    tenant_id: uuid.UUID, new_unit_id: uuid.UUID, move_date: date_type,
+    db: DbSession,
+    org: CurrentOrg,
+    lease_id: uuid.UUID,
+    new_unit_id: uuid.UUID,
+    move_date: date_type,
 ):
     """Ends a tenant's current active lease and creates a new one on a different
     unit, in a single transaction. Everything the tenant carries forward - their
@@ -189,12 +192,19 @@ def relocate_tenant(
         db.query(Lease)
         .join(Unit, Lease.unit_id == Unit.id)
         .join(Property, Unit.property_id == Property.id)
-        .filter(Lease.tenant_id == tenant_id, Lease.status == LeaseStatus.active, Property.organization_id == org.id)
+        .filter(
+            Lease.id == lease_id,
+            Lease.status == LeaseStatus.active,
+            Property.organization_id == org.id,
+        )
         .first()
     )
-    if not current_lease:
-        raise HTTPException(status_code=404, detail="This tenant has no active lease to relocate from")
 
+    if not current_lease:
+        raise HTTPException(
+            status_code=404,
+            detail="Active lease not found"
+        )
     new_unit = db.query(Unit).join(Property).filter(
         Unit.id == new_unit_id, Property.organization_id == org.id
     ).first()
@@ -219,7 +229,7 @@ def relocate_tenant(
 
     new_lease = Lease(
         unit_id=new_unit_id,
-        tenant_id=tenant_id,
+        tenant_id=current_lease.tenant_id,
         start_date=move_date,
         status=LeaseStatus.active,
 

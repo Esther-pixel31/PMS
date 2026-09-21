@@ -10,6 +10,7 @@ class UnitBase(BaseModel):
     garbage_fee: float = 0
     deposit_amount: float = 0
     penalty_fee_per_day: float = 0
+    penalty_grace_days: int = 0
     parking_fee: float = 0
     security_fee: float = 0
     internet_fee: float = 0
@@ -29,13 +30,14 @@ class UnitUpdate(BaseModel):
     garbage_fee: float | None = None
     deposit_amount: float | None = None
     penalty_fee_per_day: float | None = None
+    penalty_grace_days: int | None = None
     parking_fee: float | None = None
     security_fee: float | None = None
     internet_fee: float | None = None
     other_recurring_fee: float | None = None
     other_recurring_description: str | None = None
     unit_type: UnitType | None = None
-    status: UnitStatus | None = None
+    
 
 
 class UnitRead(UnitCreate, ReadSchema):

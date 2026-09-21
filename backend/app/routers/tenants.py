@@ -5,7 +5,7 @@ from app.core.database import DbSession, save
 from app.core.current_org import CurrentOrg
 from app.models.tenant import Tenant
 from app.models.lease import Lease, LeaseStatus
-from app.schemas.tenant import TenantCreate, TenantUpdate, TenantRead, TenantReadDetailed
+from app.schemas.tenant import TenantCreate, TenantUpdate, TenantRead, TenantReadDetailed,  TenantActiveUnit
 
 router = APIRouter(prefix="/tenants", tags=["tenants"])
 
@@ -19,20 +19,44 @@ def list_tenants(db: DbSession, org: CurrentOrg, include_archived: bool = Query(
 
 
 @router.get("/detailed", response_model=list[TenantReadDetailed])
-def list_tenants_detailed(db: DbSession, org: CurrentOrg):
-    tenants = db.query(Tenant).filter(Tenant.organization_id == org.id, Tenant.is_archived == False).all()
+def list_tenants_detailed(
+    db: DbSession,
+    org: CurrentOrg,
+    include_archived: bool = Query(default=False),
+):
+    query = db.query(Tenant).filter(Tenant.organization_id == org.id)
+
+    if not include_archived:
+        query = query.filter(Tenant.is_archived == False)
+
+    tenants = query.all()
     result = []
+
     for tenant in tenants:
-        active_lease = next((l for l in tenant.leases if l.status == LeaseStatus.active), None)
+        active_units = []
+
+        for lease in tenant.leases:
+            if lease.status != LeaseStatus.active:
+                continue
+
+            active_units.append(
+                TenantActiveUnit(
+                    lease_id=str(lease.id),
+                    unit_id=str(lease.unit_id),
+                    house_number=lease.unit.house_number,
+                    property_name=lease.unit.property.name,
+                    rent=float(lease.unit.rent),
+                    date_admitted=str(lease.start_date),
+                )
+            )
+
         result.append(
             TenantReadDetailed(
                 **TenantRead.model_validate(tenant).model_dump(),
-                house_number=active_lease.unit.house_number if active_lease else None,
-                property_name=active_lease.unit.property.name if active_lease else None,
-                rent=float(active_lease.unit.rent) if active_lease else None,
-                date_admitted=str(active_lease.start_date) if active_lease else None,
+                active_units=active_units,
             )
         )
+
     return result
 
 

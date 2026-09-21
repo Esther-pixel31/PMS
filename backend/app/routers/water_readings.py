@@ -97,16 +97,64 @@ def create_water_reading(payload: WaterReadingCreate, db: DbSession, org: Curren
 
 
 @router.put("/{reading_id}", response_model=WaterReadingRead)
-def update_water_reading(reading_id: uuid.UUID, payload: WaterReadingUpdate, db: DbSession, org: CurrentOrg):
-    reading = _org_scoped_reading_query(db, org.id).filter(WaterReading.id == reading_id).first()
-    if not reading:
-        raise HTTPException(status_code=404, detail="Water reading not found")
+def update_water_reading(
+    reading_id: uuid.UUID,
+    payload: WaterReadingUpdate,
+    db: DbSession,
+    org: CurrentOrg,
+):
+    reading = (
+        _org_scoped_reading_query(db, org.id)
+        .filter(WaterReading.id == reading_id)
+        .first()
+    )
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    if not reading:
+        raise HTTPException(
+            status_code=404,
+            detail="Water reading not found",
+        )
+
+    # Only the latest reading for this unit can be edited.
+    latest_reading = (
+        db.query(WaterReading)
+        .filter(WaterReading.unit_id == reading.unit_id)
+        .order_by(WaterReading.reading_date.desc())
+        .first()
+    )
+
+    if not latest_reading or latest_reading.id != reading.id:
+        raise HTTPException(
+            status_code=409,
+            detail="Only the latest water reading for this unit can be edited",
+        )
+
+    # Once invoiced, the reading becomes historical and cannot be changed.
+    linked_invoice = (
+        db.query(Invoice)
+        .filter(Invoice.water_reading_id == reading.id)
+        .first()
+    )
+
+    if linked_invoice:
+        raise HTTPException(
+            status_code=409,
+            detail="This reading is linked to an invoice and can't be edited",
+        )
+
+    update_data = payload.model_dump(exclude_unset=True)
+
+    for field, value in update_data.items():
         setattr(reading, field, value)
 
     if reading.current_reading < reading.previous_reading:
-        raise HTTPException(status_code=400, detail="Current reading can't be less than previous reading")
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"Current reading ({reading.current_reading}) can't be "
+                f"less than previous reading ({reading.previous_reading})"
+            ),
+        )
 
     return save(db, reading)
 

@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from app.schemas.base import ReadSchema
 
 
@@ -26,9 +26,14 @@ class TenantRead(TenantBase, ReadSchema):
     is_archived: bool
 
 
+class TenantActiveUnit(BaseModel):
+    lease_id: str
+    unit_id: str
+    house_number: str
+    property_name: str
+    rent: float
+    date_admitted: str
+
+
 class TenantReadDetailed(TenantRead):
-    """Matches the old tenantsView - includes their current house via the active lease."""
-    house_number: str | None = None
-    property_name: str | None = None
-    rent: float | None = None
-    date_admitted: str | None = None  # the active lease's start_date
+    active_units: list[TenantActiveUnit] = Field(default_factory=list)

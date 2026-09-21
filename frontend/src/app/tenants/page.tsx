@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Plus, User, Mail, Phone, Archive, ArchiveRestore, Pencil, X } from "lucide-react";
+import { Plus, User, Mail, Phone, Archive, ArchiveRestore, Pencil, X, Home } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
@@ -10,10 +10,10 @@ import ConfirmModal from "@/components/ConfirmModal";
 import Toast from "@/components/Toast";
 import { apiFetch } from "@/lib/api";
 import { useToast } from "@/lib/useToast";
-import type { Tenant } from "@/lib/types";
+import type { Tenant, TenantDetailed } from "@/lib/types";
 
 export default function TenantsPage() {
-  const [tenants, setTenants] = useState<Tenant[]>([]);
+  const [tenants, setTenants] = useState<TenantDetailed[]>([]);
   const [showArchived, setShowArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +23,7 @@ export default function TenantsPage() {
 
   function loadData() {
     setLoading(true);
-    apiFetch<Tenant[]>(`/tenants/?include_archived=${showArchived}`)
+    apiFetch<TenantDetailed[]>(`/tenants/detailed?include_archived=${showArchived}`)
       .then(setTenants)
       .catch((err) => setError(err instanceof Error ? err.message : "Failed to load tenants"))
       .finally(() => setLoading(false));
@@ -101,6 +101,7 @@ export default function TenantsPage() {
                 <tr className="text-left text-gray-400 text-xs uppercase tracking-wide bg-gray-50">
                   <th className="px-6 py-3 font-medium">Name</th>
                   <th className="px-6 py-3 font-medium">Email</th>
+                  <th className="px-6 py-3 font-medium">Active Units</th>
                   <th className="px-6 py-3 font-medium">Phone</th>
                   <th className="px-6 py-3 font-medium">Profession</th>
                   <th className="px-6 py-3 font-medium">Status</th>
@@ -123,6 +124,24 @@ export default function TenantsPage() {
                         <div className="flex items-center gap-1.5"><Mail size={14} className="text-gray-400" /> {tenant.email}</div>
                       ) : <span className="text-gray-300">—</span>}
                     </td>
+                    <td className="px-6 py-4">
+                      {tenant.active_units.length > 0 ? (
+                        <div className="space-y-2">
+                          {tenant.active_units.map((unit) => (
+                            <div key={unit.lease_id}>
+                              <div className="font-medium text-gray-700">
+                                {unit.property_name} / {unit.house_number}
+                              </div>
+                              <div className="text-xs text-gray-400">
+                                KES {unit.rent.toLocaleString()}/month
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-gray-300">No active unit</span>
+                      )}
+                    </td>
                     <td className="px-6 py-4 text-gray-600">
                       {tenant.phone ? (
                         <div className="flex items-center gap-1.5"><Phone size={14} className="text-gray-400" /> {tenant.phone}</div>
@@ -131,13 +150,30 @@ export default function TenantsPage() {
                     <td className="px-6 py-4 text-gray-600">{tenant.profession || "—"}</td>
                     <td className="px-6 py-4">
                       {tenant.is_archived ? (
-                        <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-gray-100 text-gray-500">Archived</span>
+                        <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-gray-100 text-gray-500">
+                          Archived
+                        </span>
+                      ) : tenant.active_units.length > 0 ? (
+                        <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-green-50 text-green-600">
+                          Active
+                        </span>
                       ) : (
-                        <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-green-50 text-green-600">Active</span>
+                        <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-amber-50 text-amber-600">
+                          No Active Unit
+                        </span>
                       )}
                     </td>
-                    <td className="px-6 py-4">
+                                        <td className="px-6 py-4">
                       <div className="flex items-center justify-end gap-2">
+                        {!tenant.is_archived && (
+                          <Link
+                            href={`/tenants/new?existing_tenant_id=${tenant.id}`}
+                            className="text-gray-400 hover:text-green-600 p-1.5"
+                            title="Assign another unit"
+                          >
+                            <Home size={15} />
+                          </Link>
+                        )}
                         {!tenant.is_archived && (
                           <button onClick={() => setEditingTenant(tenant)} className="text-gray-400 hover:text-blue-600 p-1.5">
                             <Pencil size={15} />

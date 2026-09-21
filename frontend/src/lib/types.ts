@@ -120,6 +120,18 @@ export interface Tenant {
   is_archived: boolean;
 }
 
+export interface TenantActiveUnit {
+  lease_id: string;
+  unit_id: string;
+  house_number: string;
+  property_name: string;
+  rent: number;
+  date_admitted: string;
+}
+
+export interface TenantDetailed extends Tenant {
+  active_units: TenantActiveUnit[];
+}
 export interface TenantWithLease extends Tenant {
   lease_id: string;
 }

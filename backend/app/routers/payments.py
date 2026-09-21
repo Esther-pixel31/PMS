@@ -48,6 +48,7 @@ def list_invoices_for_dropdown(db: DbSession, org: CurrentOrg):
         .join(Unit, Lease.unit_id == Unit.id)
         .join(Property, Unit.property_id == Property.id)
         .filter(
+
             Property.organization_id == org.id,
             Invoice.status != InvoiceStatus.paid,
         )
@@ -80,13 +81,19 @@ def list_payments(db: DbSession, org: CurrentOrg, invoice_id: uuid.UUID | None =
 
 @router.get("/detailed", response_model=list[PaymentReadDetailed])
 def list_payments_detailed(db: DbSession, org: CurrentOrg):
-    payments = _org_scoped_payment_query(db, org.id).order_by(Payment.payment_date.desc()).all()
+    payments = (
+        _org_scoped_payment_query(db, org.id)
+        .order_by(Payment.payment_date.desc())
+        .all()
+    )
+
     return [
         PaymentReadDetailed(
             **PaymentRead.model_validate(p).model_dump(),
             tenant_name=p.invoice.lease.tenant.full_name,
             house_number=p.invoice.lease.unit.house_number,
             property_name=p.invoice.lease.unit.property.name,
+            allocations=p.allocations,
         )
         for p in payments
     ]
