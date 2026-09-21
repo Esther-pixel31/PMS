@@ -20,3 +20,5 @@ out/
 # OS
 .DS_Store
 Thumbs.db
+# Runtime-generated reports
+backend/app/generated_reports/*.pdf
