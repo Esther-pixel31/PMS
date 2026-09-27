@@ -112,8 +112,8 @@ export default function TopBar() {
     results && (results.tenants.length || results.properties.length || results.units.length || results.invoices.length);
 
   return (
-    <header className="h-20 flex items-center justify-end px-8 bg-white border-b border-gray-100">
-      <div className="flex items-center gap-5">
+    <header className="h-20 flex items-center justify-end pl-16 pr-4 sm:pr-6 lg:px-8 bg-white border-b border-gray-100">
+      <div className="flex items-center gap-3 sm:gap-5">
         {/* Search */}
         <div className="relative hidden md:block">
           <div className="flex items-center gap-2 bg-gray-50 rounded-lg px-4 py-2.5 w-72 border border-gray-100">

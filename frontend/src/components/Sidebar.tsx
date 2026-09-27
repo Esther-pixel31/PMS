@@ -19,6 +19,8 @@ import {
   Receipt,
   FileBarChart,
   LifeBuoy,
+  Menu,
+  X,
 } from "lucide-react";
 
 interface NavItem {
@@ -30,8 +32,17 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Organisation", href: "/organisation", icon: Users2, tourId: "organisation" },
+  {
+    label: "Dashboard",
+    href: "/dashboard",
+    icon: LayoutDashboard,
+  },
+  {
+    label: "Organisation",
+    href: "/organisation",
+    icon: Users2,
+    tourId: "organisation",
+  },
   {
     label: "Property",
     icon: Building2,
@@ -113,7 +124,12 @@ const NAV_ITEMS: NavItem[] = [
       { label: "View Expenses", href: "/expenses" },
     ],
   },
-  { label: "Statements", href: "/statements", icon: FileBarChart, tourId: "statements" },
+  {
+    label: "Statements",
+    href: "/statements",
+    icon: FileBarChart,
+    tourId: "statements",
+  },
   {
     label: "Location",
     icon: MapPin,
@@ -123,113 +139,231 @@ const NAV_ITEMS: NavItem[] = [
       { label: "View Locations", href: "/locations" },
     ],
   },
-  { label: "Support", href: "/support", icon: LifeBuoy, tourId: "support" },
-  
+  {
+    label: "Support",
+    href: "/support",
+    icon: LifeBuoy,
+    tourId: "support",
+  },
 ];
 
 export default function Sidebar() {
   const pathname = usePathname();
+
+  const [mobileOpen, setMobileOpen] = useState(false);
+
   const [openLabel, setOpenLabel] = useState<string | null>(
-    NAV_ITEMS.find((item) => item.children?.some((c) => pathname?.startsWith(c.href)))?.label ?? null
+    NAV_ITEMS.find((item) =>
+      item.children?.some((child) => pathname?.startsWith(child.href))
+    )?.label ?? null
   );
 
+  function closeMobileMenu() {
+    setMobileOpen(false);
+  }
+
   return (
-    <aside className="fixed left-0 top-0 h-screen w-64 bg-gradient-to-b from-[#0b2e6b] to-[#0d3a8a] flex flex-col z-40">
-      {/* Logo */}
-      <div className="flex flex-col items-center pt-8 pb-6 px-6">
-        <div className="relative w-20 h-16 mb-2">
-          <Image src="/logo-white.png" alt="Nyumbani Homes" fill className="object-contain" />
+    <>
+      {/* Mobile hamburger button */}
+      <button
+        type="button"
+        onClick={() => setMobileOpen(true)}
+        aria-label="Open navigation menu"
+        className="
+          fixed left-4 top-5 z-40
+          flex h-10 w-10 items-center justify-center
+          rounded-lg bg-[#0b2e6b] text-white shadow-md
+          lg:hidden
+        "
+      >
+        <Menu size={22} />
+      </button>
+
+      {/* Mobile dark backdrop */}
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          onClick={closeMobileMenu}
+          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+        />
+      )}
+
+      {/* Sidebar */}
+      <aside
+        className={`
+          fixed left-0 top-0 z-50
+          flex h-screen w-64 flex-col
+          bg-gradient-to-b from-[#0b2e6b] to-[#0d3a8a]
+          transition-transform duration-300 ease-in-out
+
+          ${mobileOpen ? "translate-x-0" : "-translate-x-full"}
+
+          lg:translate-x-0
+        `}
+      >
+        {/* Mobile close button */}
+        <button
+          type="button"
+          onClick={closeMobileMenu}
+          aria-label="Close navigation menu"
+          className="
+            absolute right-3 top-3
+            flex h-9 w-9 items-center justify-center
+            rounded-lg text-white
+            hover:bg-white/10
+            lg:hidden
+          "
+        >
+          <X size={20} />
+        </button>
+
+        {/* Logo */}
+        <div className="flex flex-col items-center px-6 pb-6 pt-8">
+          <div className="relative mb-2 h-16 w-20">
+            <Image
+              src="/logo-white.png"
+              alt="Nyumbani Homes"
+              fill
+              className="object-contain"
+            />
+          </div>
+
+          <span className="text-lg font-bold leading-none tracking-wide text-white">
+            NYUMBANI
+          </span>
+
+          <span className="mt-1 text-[10px] tracking-[0.3em] text-blue-200">
+            HOMES
+          </span>
         </div>
-        <span className="text-white font-bold text-lg tracking-wide leading-none">NYUMBANI</span>
-        <span className="text-[10px] text-blue-200 tracking-[0.3em] mt-1">HOMES</span>
-      </div>
 
-      {/* Nav */}
-      <nav className="flex-1 px-4 space-y-1 overflow-y-auto">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
+        {/* Navigation */}
+        <nav className="flex-1 space-y-1 overflow-y-auto px-4">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
 
-          // Simple link (no sub-items)
-          if (!item.children) {
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.label}
-                href={item.href!}
-                data-tour={item.tourId}
-                className={`flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                  active
-                    ? "bg-blue-500/90 text-white shadow-sm"
-                    : "text-blue-100/80 hover:bg-white/5 hover:text-white"
-                }`}
-              >
-                <Icon size={18} strokeWidth={2} />
-                <span>{item.label}</span>
-              </Link>
-            );
-          }
+            /*
+             * Simple navigation item
+             */
+            if (!item.children) {
+              const active = pathname === item.href;
 
-          // Expandable item with sub-items
-          const isOpen = openLabel === item.label;
-          const hasActiveChild = item.children.some((c) => pathname?.startsWith(c.href));
-
-          return (
-            <div key={item.label}>
-              <button
-                onClick={() => setOpenLabel(isOpen ? null : item.label)}
-                data-tour={item.tourId}
-                className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                  hasActiveChild
-                    ? "bg-blue-500/20 text-white"
-                    : "text-blue-100/80 hover:bg-white/5 hover:text-white"
-                }`}
-              >
-                <span className="flex items-center gap-3">
+              return (
+                <Link
+                  key={item.label}
+                  href={item.href!}
+                  data-tour={item.tourId}
+                  onClick={closeMobileMenu}
+                  className={`
+                    flex items-center gap-3
+                    rounded-lg px-4 py-2.5
+                    text-sm font-medium
+                    transition-colors
+                    ${
+                      active
+                        ? "bg-blue-500/90 text-white shadow-sm"
+                        : "text-blue-100/80 hover:bg-white/5 hover:text-white"
+                    }
+                  `}
+                >
                   <Icon size={18} strokeWidth={2} />
                   <span>{item.label}</span>
-                </span>
-                <ChevronDown
-                  size={15}
-                  className={`transition-transform ${isOpen ? "rotate-180" : ""}`}
-                />
-              </button>
+                </Link>
+              );
+            }
 
-              {isOpen && (
-                <div className="mt-1 ml-9 space-y-0.5">
-                  {item.children.map((child) => {
-                    const childActive = pathname === child.href;
-                    return (
-                      <Link
-                        key={child.href}
-                        href={child.href}
-                        className={`block px-4 py-2 rounded-lg text-sm transition-colors ${
-                          childActive
-                            ? "bg-blue-500/90 text-white font-medium"
-                            : "text-blue-100/70 hover:bg-white/5 hover:text-white"
-                        }`}
-                      >
-                        {child.label}
-                      </Link>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </nav>
+            /*
+             * Navigation item with submenu
+             */
+            const isOpen = openLabel === item.label;
 
-      {/* Footer illustration + copyright */}
-      <div className="px-4 pb-4">
-        <div className="relative w-full h-28 mb-3 opacity-90">
-          <Image src="/sidebar-illustration.png" alt="" fill className="object-contain object-bottom" />
+            const hasActiveChild = item.children.some((child) =>
+              pathname?.startsWith(child.href)
+            );
+
+            return (
+              <div key={item.label}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setOpenLabel(isOpen ? null : item.label)
+                  }
+                  data-tour={item.tourId}
+                  className={`
+                    flex w-full items-center justify-between gap-3
+                    rounded-lg px-4 py-2.5
+                    text-sm font-medium
+                    transition-colors
+                    ${
+                      hasActiveChild
+                        ? "bg-blue-500/20 text-white"
+                        : "text-blue-100/80 hover:bg-white/5 hover:text-white"
+                    }
+                  `}
+                >
+                  <span className="flex items-center gap-3">
+                    <Icon size={18} strokeWidth={2} />
+                    <span>{item.label}</span>
+                  </span>
+
+                  <ChevronDown
+                    size={15}
+                    className={`transition-transform ${
+                      isOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {isOpen && (
+                  <div className="ml-9 mt-1 space-y-0.5">
+                    {item.children.map((child) => {
+                      const childActive = pathname === child.href;
+
+                      return (
+                        <Link
+                          key={child.href}
+                          href={child.href}
+                          onClick={closeMobileMenu}
+                          className={`
+                            block rounded-lg px-4 py-2
+                            text-sm transition-colors
+                            ${
+                              childActive
+                                ? "bg-blue-500/90 font-medium text-white"
+                                : "text-blue-100/70 hover:bg-white/5 hover:text-white"
+                            }
+                          `}
+                        >
+                          {child.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </nav>
+
+        {/* Footer */}
+        <div className="px-4 pb-4">
+          <div className="relative mb-3 h-28 w-full opacity-90">
+            <Image
+              src="/sidebar-illustration.png"
+              alt=""
+              fill
+              className="object-contain object-bottom"
+            />
+          </div>
+
+          <p className="text-center text-[11px] leading-tight text-blue-200/70">
+            © 2026 Nyumbani Homes
+            <br />
+            All rights reserved.
+          </p>
         </div>
-        <p className="text-center text-[11px] text-blue-200/70 leading-tight">
-          © 2026 Nyumbani Homes
-          <br />
-          All rights reserved.
-        </p>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 }

@@ -8,7 +8,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
       <AdminViewingBanner />
       <div className="min-h-screen bg-gray-50">
         <Sidebar />
-        <div className="ml-64">{children}</div>
+        <div className="ml-0 lg:ml-64">{children}</div>
       </div>
     </RequireAuth>
   );

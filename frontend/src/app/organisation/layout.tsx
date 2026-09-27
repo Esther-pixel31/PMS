@@ -6,7 +6,7 @@ export default function OrganisationLayout({ children }: { children: React.React
     <RequireAuth>
       <div className="min-h-screen bg-gray-50">
         <Sidebar />
-        <div className="ml-64">{children}</div>
+        <div className="ml-0 lg:ml-64">{children}</div>
       </div>
     </RequireAuth>
   );
