@@ -63,8 +63,17 @@ export default function UnitsPage() {
     }
   }
 
-  
+  function propertyFor(unit: UnitDetailed): Property | undefined {
+    return properties.find((p) => p.id === unit.property_id);
+  }
 
+  // Only show a service column at all if at least one property in this list
+  // currently uses that service — otherwise it's just empty clutter.
+  const showGarbageCol = properties.some((p) => p.uses_garbage);
+  const showParkingCol = properties.some((p) => p.uses_parking);
+  const showSecurityCol = properties.some((p) => p.uses_security);
+  const showInternetCol = properties.some((p) => p.uses_internet);
+  const showOtherCol = properties.some((p) => p.uses_other_recurring);
 
   return (
     <div>
@@ -94,20 +103,27 @@ export default function UnitsPage() {
         )}
 
         {!loading && units.length > 0 && (
-          <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+          <div className="bg-white rounded-2xl border border-gray-100 overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-gray-400 text-xs uppercase tracking-wide bg-gray-50">
                   <th className="px-6 py-3 font-medium">House No.</th>
                   <th className="px-6 py-3 font-medium">Property</th>
                   <th className="px-6 py-3 font-medium">Rent</th>
-                  <th className="px-6 py-3 font-medium">Garbage Fee</th>
+                  <th className="px-6 py-3 font-medium">Deposit</th>
+                  {showGarbageCol && <th className="px-6 py-3 font-medium">Garbage Fee</th>}
+                  {showParkingCol && <th className="px-6 py-3 font-medium">Parking Fee</th>}
+                  {showSecurityCol && <th className="px-6 py-3 font-medium">Security Fee</th>}
+                  {showInternetCol && <th className="px-6 py-3 font-medium">Internet Fee</th>}
+                  {showOtherCol && <th className="px-6 py-3 font-medium">Other Fee</th>}
                   <th className="px-6 py-3 font-medium">Status</th>
                   <th className="px-6 py-3 font-medium text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {units.map((unit) => (
+                {units.map((unit) => {
+                  const property = propertyFor(unit);
+                  return (
                   <tr key={unit.id} className="border-t border-gray-50 hover:bg-gray-50/50">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
@@ -123,7 +139,32 @@ export default function UnitsPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4 text-gray-600">KES {(unit.rent ?? 0).toLocaleString()}</td>
-                    <td className="px-6 py-4 text-gray-600">KES {(unit.garbage_fee ?? 0).toLocaleString()}</td>
+                    <td className="px-6 py-4 text-gray-600">KES {(unit.deposit_amount ?? 0).toLocaleString()}</td>
+                    {showGarbageCol && (
+                      <td className="px-6 py-4 text-gray-600">
+                        {property?.uses_garbage ? `KES ${(unit.garbage_fee ?? 0).toLocaleString()}` : <span className="text-gray-300">—</span>}
+                      </td>
+                    )}
+                    {showParkingCol && (
+                      <td className="px-6 py-4 text-gray-600">
+                        {property?.uses_parking ? `KES ${(unit.parking_fee ?? 0).toLocaleString()}` : <span className="text-gray-300">—</span>}
+                      </td>
+                    )}
+                    {showSecurityCol && (
+                      <td className="px-6 py-4 text-gray-600">
+                        {property?.uses_security ? `KES ${(unit.security_fee ?? 0).toLocaleString()}` : <span className="text-gray-300">—</span>}
+                      </td>
+                    )}
+                    {showInternetCol && (
+                      <td className="px-6 py-4 text-gray-600">
+                        {property?.uses_internet ? `KES ${(unit.internet_fee ?? 0).toLocaleString()}` : <span className="text-gray-300">—</span>}
+                      </td>
+                    )}
+                    {showOtherCol && (
+                      <td className="px-6 py-4 text-gray-600">
+                        {property?.uses_other_recurring ? `KES ${(unit.other_recurring_fee ?? 0).toLocaleString()}` : <span className="text-gray-300">—</span>}
+                      </td>
+                    )}
                     <td className="px-6 py-4">
                       <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${STATUS_STYLES[unit.status]}`}>
                         {unit.status.replace("_", " ")}
@@ -140,7 +181,8 @@ export default function UnitsPage() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -186,7 +228,8 @@ function EditUnitModal({
   const [rent, setRent] = useState(unit.rent.toString());
   const [garbageFee, setGarbageFee] = useState((unit.garbage_fee ?? 0).toString());
   const [depositAmount, setDepositAmount] = useState((unit.deposit_amount ?? 0).toString());
-  const [penaltyFeePerDay, setPenaltyFeePerDay] = useState((unit.penalty_fee_per_day ?? 0).toString());
+  const [penaltyFee, setPenaltyFee] = useState((unit.penalty_fee ?? 0).toString());
+  const [penaltyPeriod, setPenaltyPeriod] = useState<"daily" | "weekly" | "monthly">(unit.penalty_period ?? "daily");
   const [penaltyGraceDays, setPenaltyGraceDays] = useState((unit.penalty_grace_days ?? 0).toString());
   const [parkingFee, setParkingFee] = useState((unit.parking_fee ?? 0).toString());
   const [securityFee, setSecurityFee] = useState((unit.security_fee ?? 0).toString());
@@ -225,7 +268,8 @@ function EditUnitModal({
         rent: Number(rent),
         garbage_fee: Number(garbageFee),
         deposit_amount: Number(depositAmount),
-        penalty_fee_per_day: Number(penaltyFeePerDay || 0),
+        penalty_fee: Number(penaltyFee || 0),
+        penalty_period: penaltyPeriod,
         penalty_grace_days: Number(penaltyGraceDays || 0),
         parking_fee: Number(parkingFee),
         security_fee: Number(securityFee),
@@ -281,19 +325,34 @@ function EditUnitModal({
             </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                  Penalty per Day (KES)
+                  Penalty Amount (KES)
                 </label>
                 <input
                   type="number"
                   min={0}
                   step="0.01"
-                  value={penaltyFeePerDay}
-                  onChange={(e) => setPenaltyFeePerDay(e.target.value)}
+                  value={penaltyFee}
+                  onChange={(e) => setPenaltyFee(e.target.value)}
                   className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                 />
                 <p className="text-xs text-gray-400 mt-1">
                   Enter 0 if this unit does not charge late-payment penalties.
                 </p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Penalty Charged
+                </label>
+                <select
+                  value={penaltyPeriod}
+                  onChange={(e) => setPenaltyPeriod(e.target.value as "daily" | "weekly" | "monthly")}
+                  className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
+                >
+                  <option value="daily">Per day</option>
+                  <option value="weekly">Per week</option>
+                  <option value="monthly">Per month</option>
+                </select>
               </div>
 
               <div>

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Droplet, Home, Lightbulb } from "lucide-react";
+import { Droplet, Home, Lightbulb, AlertCircle, Building2 } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
@@ -37,6 +37,14 @@ export default function NewWaterReadingPage() {
       )
     );
   }, []);
+
+  // If only one of the landlord's properties uses water billing, there's
+  // nothing to choose — select it automatically.
+  useEffect(() => {
+    if (properties.length === 1 && !propertyId) {
+      setPropertyId(properties[0].id);
+    }
+  }, [properties, propertyId]);
 
   useEffect(() => {
     if (!propertyId) {
@@ -114,6 +122,7 @@ export default function NewWaterReadingPage() {
       ? Number(currentReading) - effectivePreviousReading
       : null;
   const amount = consumption !== null ? consumption * Number(rate || 0) : null;
+  const hasSingleProperty = properties.length === 1;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -174,17 +183,23 @@ export default function NewWaterReadingPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">Property</label>
-                  <select
-                    required
-                    value={propertyId}
-                    onChange={(e) => setPropertyId(e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
-                  >
-                    <option value="">Select a property</option>
-                    {properties.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                  </select>
+                  {hasSingleProperty ? (
+                    <div className="w-full border border-gray-200 bg-gray-50 rounded-lg px-3 py-2.5 text-sm text-gray-600 flex items-center gap-1.5">
+                      <Building2 size={14} className="text-gray-400" /> {properties[0].name}
+                    </div>
+                  ) : (
+                    <select
+                      required
+                      value={propertyId}
+                      onChange={(e) => setPropertyId(e.target.value)}
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
+                    >
+                      <option value="">Select a property</option>
+                      {properties.map((p) => (
+                        <option key={p.id} value={p.id}>{p.name}</option>
+                      ))}
+                    </select>
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">House Number</label>
@@ -239,6 +254,19 @@ export default function NewWaterReadingPage() {
                     <p className="text-xs text-gray-400 mt-1">
                       Auto-filled from this unit&apos;s last recorded reading — can&apos;t be edited.
                     </p>
+                  )}
+
+                  {isFirstReading && (
+                    <div className="flex gap-2 bg-amber-50 border border-amber-100 rounded-lg px-3 py-2.5 mt-2">
+                      <AlertCircle size={15} className="text-amber-500 shrink-0 mt-0.5" />
+                      <p className="text-xs text-amber-700">
+                        This is a one-time setup step for this unit. Enter whatever the water
+                        meter currently reads — right now, today. From your <em>next</em> reading
+                        onward, this field will auto-fill on its own using the number you save
+                        here, so you&apos;ll never have to type it again — only the new current
+                        reading each month.
+                      </p>
+                    </div>
                   )}
                 </div>
               )}

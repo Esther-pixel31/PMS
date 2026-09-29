@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Fragment } from "react";
 import Link from "next/link";
-import { Plus, Wallet, Trash2, Pencil, TrendingUp, TrendingDown, AlertCircle, X } from "lucide-react";
+import { Plus, Wallet, Trash2, Pencil, TrendingUp, TrendingDown, AlertCircle, X, ChevronDown, ChevronRight } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
@@ -10,13 +10,29 @@ import ConfirmModal from "@/components/ConfirmModal";
 import Toast from "@/components/Toast";
 import { apiFetch } from "@/lib/api";
 import { useToast } from "@/lib/useToast";
-import type { PaymentDetailed, Invoice, PaymentMethod } from "@/lib/types";
+import type { PaymentDetailed, Invoice, PaymentMethod, ChargeType } from "@/lib/types";
 
 const METHOD_LABELS: Record<string, string> = {
   cash: "Cash",
   card: "Card",
   mpesa: "M-Pesa",
   bank_transfer: "Bank Transfer",
+};
+
+const CHARGE_TYPE_LABELS: Record<ChargeType, string> = {
+  water: "Water",
+  electricity: "Electricity",
+  garbage: "Garbage",
+  parking: "Parking",
+  security: "Security",
+  internet: "Internet",
+  other_recurring: "Other Recurring",
+  other_charges: "Other Charges",
+  carried_balance: "Carried Balance",
+  penalty: "Penalty",
+  rent: "Rent",
+  deposit: "Deposit",
+  overpayment: "Overpayment / Credit",
 };
 
 export default function PaymentsPage() {
@@ -26,6 +42,7 @@ export default function PaymentsPage() {
   const [error, setError] = useState<string | null>(null);
   const [editingPayment, setEditingPayment] = useState<PaymentDetailed | null>(null);
   const [deletingPayment, setDeletingPayment] = useState<PaymentDetailed | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
   const { toast, showToast, clearToast } = useToast();
 
   function loadData() {
@@ -74,6 +91,10 @@ export default function PaymentsPage() {
 
   function invoiceNumber(id: string) {
     return invoices.find((i) => i.id === id)?.invoice_number || "-";
+  }
+
+  function toggleExpanded(paymentId: string) {
+    setExpandedId((current) => (current === paymentId ? null : paymentId));
   }
 
   const totalCollected = payments.reduce((sum, p) => sum + p.amount, 0);
@@ -141,6 +162,7 @@ export default function PaymentsPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-gray-400 text-xs uppercase tracking-wide bg-gray-50">
+                  <th className="px-6 py-3 font-medium w-8"></th>
                   <th className="px-6 py-3 font-medium">Tenant</th>
                   <th className="px-6 py-3 font-medium">House No.</th>
                   <th className="px-6 py-3 font-medium">Invoice No.</th>
@@ -151,26 +173,67 @@ export default function PaymentsPage() {
                 </tr>
               </thead>
               <tbody>
-                {payments.map((p) => (
-                  <tr key={p.id} className="border-t border-gray-50 hover:bg-gray-50/50">
-                    <td className="px-6 py-4 font-medium text-gray-900">{p.tenant_name}</td>
-                    <td className="px-6 py-4 text-gray-600">{p.house_number}</td>
-                    <td className="px-6 py-4 text-gray-600">{invoiceNumber(p.invoice_id)}</td>
-                    <td className="px-6 py-4 text-gray-600">KES {p.amount.toLocaleString()}</td>
-                    <td className="px-6 py-4 text-gray-600">{p.payment_date}</td>
-                    <td className="px-6 py-4 text-gray-600">{METHOD_LABELS[p.method]}</td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center justify-end gap-2">
-                        <button onClick={() => setEditingPayment(p)} className="text-gray-400 hover:text-blue-600 p-1.5">
-                          <Pencil size={15} />
-                        </button>
-                        <button onClick={() => setDeletingPayment(p)} className="text-gray-400 hover:text-red-600 p-1.5">
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {payments.map((p) => {
+                  const hasAllocations = Boolean(p.allocations && p.allocations.length > 0);
+                  const isExpanded = expandedId === p.id;
+                  return (
+                  <Fragment key={p.id}>
+                    <tr className="border-t border-gray-50 hover:bg-gray-50/50">
+                      <td className="px-6 py-4">
+                        {hasAllocations && (
+                          <button
+                            onClick={() => toggleExpanded(p.id)}
+                            className="text-gray-400 hover:text-blue-600"
+                            aria-label="Show payment breakdown"
+                          >
+                            {isExpanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                          </button>
+                        )}
+                      </td>
+                      <td className="px-6 py-4 font-medium text-gray-900">{p.tenant_name}</td>
+                      <td className="px-6 py-4 text-gray-600">{p.house_number}</td>
+                      <td className="px-6 py-4 text-gray-600">{invoiceNumber(p.invoice_id)}</td>
+                      <td className="px-6 py-4 text-gray-600">KES {p.amount.toLocaleString()}</td>
+                      <td className="px-6 py-4 text-gray-600">{p.payment_date}</td>
+                      <td className="px-6 py-4 text-gray-600">{METHOD_LABELS[p.method]}</td>
+                      <td className="px-6 py-4">
+                        <div className="flex items-center justify-end gap-2">
+                          <button onClick={() => setEditingPayment(p)} className="text-gray-400 hover:text-blue-600 p-1.5">
+                            <Pencil size={15} />
+                          </button>
+                          <button onClick={() => setDeletingPayment(p)} className="text-gray-400 hover:text-red-600 p-1.5">
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                    {isExpanded && hasAllocations && (
+                      <tr className="bg-blue-50/40 border-t border-blue-100">
+                        <td></td>
+                        <td colSpan={7} className="px-6 py-4">
+                          <p className="text-xs font-medium uppercase tracking-wide text-blue-600 mb-2">
+                            How this payment was allocated
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {p.allocations!.map((a) => (
+                              <span
+                                key={a.id}
+                                className="inline-flex items-center gap-1.5 bg-white border border-blue-100 rounded-full px-3 py-1.5 text-xs text-gray-700"
+                              >
+                                <span className="font-medium text-gray-900">
+                                  {CHARGE_TYPE_LABELS[a.charge_type] || a.charge_type}
+                                </span>
+                                <span className="text-gray-400">·</span>
+                                <span>KES {a.amount.toLocaleString()}</span>
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -238,6 +301,15 @@ function EditPaymentModal({ payment, onClose, onDone }: { payment: PaymentDetail
           <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
         </div>
         {error && <div className="bg-red-50 text-red-600 text-sm rounded-lg px-4 py-2.5 mb-4">{error}</div>}
+        {payment.allocations && payment.allocations.length > 0 && (
+          <div className="bg-amber-50 border border-amber-100 rounded-lg px-3 py-2.5 mb-4">
+            <p className="text-xs text-amber-700">
+              Note: editing the amount here does not re-run the allocation split automatically. If the new
+              amount changes how this payment should be divided across charges, you may need to review the
+              breakdown on the payments list afterward.
+            </p>
+          </div>
+        )}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Amount (KES)</label>

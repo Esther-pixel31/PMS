@@ -39,6 +39,15 @@ export default function NewTenantPage() {
     apiFetch<Property[]>("/properties/").then(setProperties).catch(() => {});
   }, []);
 
+  // If the landlord only has one property, there's nothing to choose —
+  // select it automatically so they don't have to click through a dropdown
+  // of one.
+  useEffect(() => {
+    if (properties.length === 1 && !propertyId) {
+      setPropertyId(properties[0].id);
+    }
+  }, [properties, propertyId]);
+
   useEffect(() => {
   if (!existingTenantId) return;
 
@@ -78,6 +87,7 @@ export default function NewTenantPage() {
   const selectedProperty = properties.find((p) => p.id === propertyId);
   const selectedUnit = units.find((u) => u.id === unitId);
   const isMigrated = leaseOrigin === "migrated_existing";
+  const hasSingleProperty = properties.length === 1;
 
   async function handleSubmit(e: React.FormEvent) {
   e.preventDefault();
@@ -108,7 +118,7 @@ export default function NewTenantPage() {
         unit_id: unitId,
         tenant_id: tenantId,
         start_date: startDate,
-        opening_balance: openingBalance ? Number(openingBalance) : 0,
+        opening_balance: isMigrated ? (openingBalance ? Number(openingBalance) : 0) : 0,
         lease_origin: leaseOrigin,
         billing_start_date: isMigrated ? billingStartDate : null,
         deposit_held_amount: isMigrated
@@ -197,19 +207,25 @@ export default function NewTenantPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">Property</label>
-                  <select
-                    required
-                    value={propertyId}
-                    onChange={(e) => setPropertyId(e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
-                  >
-                    <option value="">Select a property</option>
-                    {properties.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
+                  {hasSingleProperty ? (
+                    <div className="w-full border border-gray-200 bg-gray-50 rounded-lg px-3 py-2.5 text-sm text-gray-600 flex items-center gap-1.5">
+                      <Building2 size={14} className="text-gray-400" /> {properties[0].name}
+                    </div>
+                  ) : (
+                    <select
+                      required
+                      value={propertyId}
+                      onChange={(e) => setPropertyId(e.target.value)}
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
+                    >
+                      <option value="">Select a property</option>
+                      {properties.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
 
                 <div>
@@ -330,28 +346,9 @@ export default function NewTenantPage() {
                   </>
                 )}
 
-                {/* These fields belong to this specific lease/unit */}
+                {/* Move-in date applies to every tenancy; opening balance moved into the
+                    Existing Tenant section below since a brand-new tenancy never has one */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
-                      Opening Balance (KES){" "}
-                      <span className="text-gray-400 font-normal">— optional</span>
-                    </label>
-
-                    <input
-                      type="number"
-                      min={0}
-                      value={openingBalance}
-                      onChange={(e) => setOpeningBalance(e.target.value)}
-                      placeholder="0"
-                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                    />
-
-                    <p className="text-xs text-gray-400 mt-1">
-                      Any rent, water, or other charges already owed for this tenancy.
-                    </p>
-                  </div>
-
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1.5">
                       Move-in Date
@@ -376,7 +373,24 @@ export default function NewTenantPage() {
               {isMigrated && (
                 <div className="bg-amber-50 border border-amber-100 rounded-xl p-4 space-y-4">
                   <p className="text-sm font-medium text-amber-800">Existing Tenant Details</p>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                        Opening Balance (KES){" "}
+                        <span className="text-gray-400 font-normal">— optional</span>
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={openingBalance}
+                        onChange={(e) => setOpeningBalance(e.target.value)}
+                        placeholder="0"
+                        className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                      />
+                      <p className="text-xs text-gray-500 mt-1">
+                        Any rent, water, or other charges already owed for this tenancy.
+                      </p>
+                    </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1.5">Billing Start Date</label>
                       <input

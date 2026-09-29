@@ -10,7 +10,7 @@ import Toast from "@/components/Toast";
 import { apiFetch } from "@/lib/api";
 import { useToast } from "@/lib/useToast";
 import { useRouter } from "next/navigation";
-import { clearToken } from "@/lib/auth";
+import { clearToken, setUserName } from "@/lib/auth";
 
 type Tab = "profile" | "security" | "privacy";
 
@@ -83,7 +83,7 @@ function ProfileTab({ me, onUpdated, showToast }: { me: Me; onUpdated: () => voi
   const [error, setError] = useState<string | null>(null);
   const [showPhoneVerify, setShowPhoneVerify] = useState(false);
 
-  async function handleSave(e: React.FormEvent) {
+    async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
@@ -92,6 +92,7 @@ function ProfileTab({ me, onUpdated, showToast }: { me: Me; onUpdated: () => voi
         method: "PUT",
         body: JSON.stringify({ full_name: fullName, phone: phone || null }),
       });
+      setUserName(fullName);
       onUpdated();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update profile");

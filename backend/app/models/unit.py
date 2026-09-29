@@ -12,6 +12,7 @@ class UnitStatus(str, enum.Enum):
     occupied = "occupied"
     under_maintenance = "under_maintenance"
 
+
 class UnitType(str, enum.Enum):
     bedsitter = "bedsitter"
     studio = "studio"
@@ -19,6 +20,13 @@ class UnitType(str, enum.Enum):
     two_bedroom = "two_bedroom"
     three_bedroom = "three_bedroom"
     four_plus_bedroom = "four_plus_bedroom"
+
+
+class PenaltyPeriod(str, enum.Enum):
+    daily = "daily"
+    weekly = "weekly"
+    monthly = "monthly"
+
 
 class Unit(Base, UUIDPkMixin, TimestampMixin):
     __tablename__ = "units"
@@ -28,7 +36,13 @@ class Unit(Base, UUIDPkMixin, TimestampMixin):
     rent = Column(Numeric(12, 2), nullable=False)
     deposit_amount = Column(Numeric(12, 2), nullable=False, default=0)
     garbage_fee = Column(Numeric(12, 2), nullable=False, default=0)
-    penalty_fee_per_day = Column(Numeric(12, 2), nullable=False, default=0)
+
+    # Late-payment penalty: an amount charged per period (daily/weekly/monthly).
+    # Renamed from penalty_fee_per_day; 0 means this unit charges no penalty.
+    penalty_fee = Column(Numeric(12, 2), nullable=False, default=0)
+    penalty_period = Column(Enum(PenaltyPeriod), nullable=False, default=PenaltyPeriod.daily)
+    penalty_grace_days = Column(Integer, nullable=False, default=0)
+
     unit_type = Column(Enum(UnitType), nullable=True)
 
     # Optional recurring charges - electricity is handled via ElectricityReading
@@ -38,7 +52,6 @@ class Unit(Base, UUIDPkMixin, TimestampMixin):
     internet_fee = Column(Numeric(12, 2), nullable=False, default=0)
     other_recurring_fee = Column(Numeric(12, 2), nullable=False, default=0)
     other_recurring_description = Column(String, nullable=True)
-    penalty_grace_days = Column(Integer, nullable=False, default=0)
 
     status = Column(Enum(UnitStatus), default=UnitStatus.vacant, nullable=False)
 

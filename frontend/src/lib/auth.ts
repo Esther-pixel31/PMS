@@ -61,3 +61,14 @@ export function getViewingOrgName(): string | null {
   if (typeof window === "undefined") return null;
   return localStorage.getItem(VIEW_ORG_NAME_KEY);
 }
+
+export function getTokenExpiry(): number | null {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1]));
+    return payload.exp ? payload.exp * 1000 : null; // ms since epoch
+  } catch {
+    return null;
+  }
+}

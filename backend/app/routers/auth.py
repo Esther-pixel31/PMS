@@ -140,6 +140,13 @@ def resend_otp(request: Request, payload: ResendOtpRequest, db: DbSession):
 def get_me(current_user: CurrentUser):
     return current_user
 
+@router.post("/refresh", response_model=TokenResponse)
+def refresh_token(user: CurrentUser):
+    """Issues a fresh token for an already-authenticated user. CurrentUser
+    already validates the current token is still valid, so possessing one
+    is proof enough to extend the session - no password needed."""
+    token = create_access_token({"sub": str(user.id)})
+    return TokenResponse(access_token=token)
 
 @router.post("/google", response_model=LoginResponse)
 def google_auth(payload: GoogleAuthRequest, db: DbSession):

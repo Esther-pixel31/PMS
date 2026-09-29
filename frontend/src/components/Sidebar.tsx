@@ -131,15 +131,6 @@ const NAV_ITEMS: NavItem[] = [
     tourId: "statements",
   },
   {
-    label: "Location",
-    icon: MapPin,
-    tourId: "location",
-    children: [
-      { label: "New Location", href: "/locations/new" },
-      { label: "View Locations", href: "/locations" },
-    ],
-  },
-  {
     label: "Support",
     href: "/support",
     icon: LifeBuoy,

@@ -14,6 +14,7 @@ from app.schemas.dashboard import (
     DashboardSummary, RevenuePoint, LeaseExpiryRow,
     PropertyLocationCount, RecentActivity,
 )
+from app.core.notifications import Notification
 from app.core.notifications import notify
 from datetime import date, timedelta
 
@@ -81,14 +82,14 @@ def get_dashboard_summary(db: DbSession, org: CurrentOrg):
             status=status,
         ))
 
-    # Properties by location
-    location_counts: dict[str, int] = {}
+        # Properties by county
+    county_counts: dict[str, int] = {}
     for p in properties:
-        loc_name = p.location.location_name if p.location else "Unknown"
-        location_counts[loc_name] = location_counts.get(loc_name, 0) + 1
+        county_name = p.county or "Not set"
+        county_counts[county_name] = county_counts.get(county_name, 0) + 1
     properties_by_location = [
         PropertyLocationCount(location_name=name, property_count=count)
-        for name, count in sorted(location_counts.items(), key=lambda x: -x[1])
+        for name, count in sorted(county_counts.items(), key=lambda x: -x[1])
     ]
 
     # Recent activities - simple recency feed from a few tables

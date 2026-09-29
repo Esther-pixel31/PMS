@@ -46,7 +46,8 @@ export interface Property {
   id: string;
   name: string;
   number_of_rooms: number;
-  location_id: string;
+  county: string | null;
+  location_id: string | null;   // legacy, being phased out
   water_rate_per_unit: number;
   organization_id: string;
   uses_water: boolean;
@@ -95,7 +96,8 @@ export interface Unit {
   rent: number;
   garbage_fee: number;
   deposit_amount: number;
-  penalty_fee_per_day: number;
+  penalty_fee: number;
+  penalty_period: "daily" | "weekly" | "monthly";
   penalty_grace_days: number;
   parking_fee: number;
   security_fee: number;

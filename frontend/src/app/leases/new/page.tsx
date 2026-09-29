@@ -59,6 +59,14 @@ export default function RelocateTenantPage() {
     }).catch(() => {});
   }, []);
 
+  // If the landlord only has one property, there's nothing to choose for
+  // the destination property — select it automatically.
+  useEffect(() => {
+    if (properties.length === 1 && !propertyId) {
+      setPropertyId(properties[0].id);
+    }
+  }, [properties, propertyId]);
+
   useEffect(() => {
     if (!propertyId) {
       setUnits([]);
@@ -73,6 +81,7 @@ export default function RelocateTenantPage() {
 
   const selectedTenant = activeTenants.find((t) => t.lease_id === leaseId);
   const selectedUnit = units.find((u) => u.id === unitId);
+  const hasSingleProperty = properties.length === 1;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -117,6 +126,59 @@ export default function RelocateTenantPage() {
             {error && <div className="bg-red-50 text-red-600 text-sm rounded-lg px-4 py-2.5 mb-4">{error}</div>}
 
             <form onSubmit={handleSubmit} className="space-y-5">
+              
+
+              <hr className="border-gray-100" />
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">New Property</label>
+                  {hasSingleProperty ? (
+                    <div className="w-full border border-gray-200 bg-gray-50 rounded-lg px-3 py-2.5 text-sm text-gray-600 flex items-center gap-1.5">
+                      <Building2 size={14} className="text-gray-400" /> {properties[0].name}
+                    </div>
+                  ) : (
+                    <select
+                      required
+                      value={propertyId}
+                      onChange={(e) => setPropertyId(e.target.value)}
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
+                    >
+                      <option value="">Select a property</option>
+                      {properties.map((p) => (
+                        <option key={p.id} value={p.id}>{p.name}</option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">New House Number</label>
+                  <select
+                    required
+                    value={unitId}
+                    onChange={(e) => setUnitId(e.target.value)}
+                    disabled={!propertyId}
+                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white disabled:bg-gray-50"
+                  >
+                    <option value="">{units.length ? "Select a house number" : "No vacant units"}</option>
+                    {units.map((u) => (
+                      <option key={u.id} value={u.id}>{u.house_number} — KES {u.rent.toLocaleString()}/mo</option>
+                    ))}
+                  </select>
+                </div>
+              
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1.5">Move Date</label>
+                <input
+                  type="date"
+                  required
+                  value={moveDate}
+                  onChange={(e) => setMoveDate(e.target.value)}
+                  className="w-full md:w-1/2 border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+                />
+              </div>
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Tenant to Relocate</label>
                 <select
@@ -136,51 +198,7 @@ export default function RelocateTenantPage() {
                   <p className="text-xs text-gray-400 mt-1">No tenants with an active lease found.</p>
                 )}
               </div>
-
-              <hr className="border-gray-100" />
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">New Property</label>
-                  <select
-                    required
-                    value={propertyId}
-                    onChange={(e) => setPropertyId(e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
-                  >
-                    <option value="">Select a property</option>
-                    {properties.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">New House Number</label>
-                  <select
-                    required
-                    value={unitId}
-                    onChange={(e) => setUnitId(e.target.value)}
-                    disabled={!propertyId}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white disabled:bg-gray-50"
-                  >
-                    <option value="">{units.length ? "Select a house number" : "No vacant units"}</option>
-                    {units.map((u) => (
-                      <option key={u.id} value={u.id}>{u.house_number} — KES {u.rent.toLocaleString()}/mo</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Move Date</label>
-                <input
-                  type="date"
-                  required
-                  value={moveDate}
-                  onChange={(e) => setMoveDate(e.target.value)}
-                  className="w-full md:w-1/2 border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
+            </div>
 
               <div className="flex gap-3 pt-2">
                 <button
@@ -208,11 +226,11 @@ export default function RelocateTenantPage() {
                 <div className="space-y-2 text-sm">
                   <p className="text-blue-200 text-xs uppercase tracking-wide">From</p>
                   <div className="flex items-center gap-1.5 text-blue-100">
-                    <Building2 size={14} /> {selectedTenant?.current_property || "—"} / {selectedTenant?.current_unit || "—"}
+                    <Building2 size={14} /> {selectedTenant?.current_property || "-"} / {selectedTenant?.current_unit || "-"}
                   </div>
                   <p className="text-blue-200 text-xs uppercase tracking-wide pt-2">To</p>
                   <div className="flex items-center gap-1.5 text-blue-100">
-                    <Home size={14} /> {properties.find((p) => p.id === propertyId)?.name || "—"} / {selectedUnit?.house_number || "—"}
+                    <Home size={14} /> {properties.find((p) => p.id === propertyId)?.name || "-"} / {selectedUnit?.house_number || "-"}
                   </div>
                 </div>
               </div>
@@ -222,11 +240,11 @@ export default function RelocateTenantPage() {
                 <Lightbulb size={16} className="text-amber-500" /> Note
               </div>
               <p className="text-sm text-gray-500">
-                Their old unit becomes vacant automatically, and the new one becomes occupied — no separate
+                Their old unit becomes vacant automatically, and the new one becomes occupied - no separate
                 "End Lease" step needed.
               </p>
               <p className="text-sm text-gray-500 mt-2">
-                Their deposit and any outstanding balance carry forward automatically to the new unit —
+                Their deposit and any outstanding balance carry forward automatically to the new unit -
                 nothing to enter manually, and no new deposit is charged.
               </p>
             </div>

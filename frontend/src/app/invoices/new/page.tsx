@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Receipt, Home, Droplet, Wallet, Lightbulb } from "lucide-react";
+import { Receipt, Home, Droplet, Wallet, Lightbulb, Building2 } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
@@ -26,6 +26,15 @@ export default function NewInvoicePage() {
     apiFetch<Property[]>("/properties/").then(setProperties).catch(() => {});
   }, []);
 
+  // If the landlord only has one property, there's nothing to choose —
+  // select it automatically so they don't have to click through a
+  // dropdown of one.
+  useEffect(() => {
+    if (properties.length === 1 && !propertyId) {
+      setPropertyId(properties[0].id);
+    }
+  }, [properties, propertyId]);
+
   useEffect(() => {
     if (!propertyId) {
       setTenants([]);
@@ -44,6 +53,8 @@ export default function NewInvoicePage() {
     }
     apiFetch<BillingPreview>(`/leases/${leaseId}/billing-preview`).then(setPreview).catch(() => {});
   }, [leaseId]);
+
+  const hasSingleProperty = properties.length === 1;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -95,19 +106,25 @@ export default function NewInvoicePage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">Property</label>
-                  <select
-                    required
-                    value={propertyId}
-                    onChange={(e) => setPropertyId(e.target.value)}
-                    className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
-                  >
-                    <option value="">Select a property</option>
-                    {properties.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
+                  {hasSingleProperty ? (
+                    <div className="w-full border border-gray-200 bg-gray-50 rounded-lg px-3 py-2.5 text-sm text-gray-600 flex items-center gap-1.5">
+                      <Building2 size={14} className="text-gray-400" /> {properties[0].name}
+                    </div>
+                  ) : (
+                    <select
+                      required
+                      value={propertyId}
+                      onChange={(e) => setPropertyId(e.target.value)}
+                      className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
+                    >
+                      <option value="">Select a property</option>
+                      {properties.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1.5">Tenant</label>

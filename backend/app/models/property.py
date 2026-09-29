@@ -11,16 +11,12 @@ class Property(Base, UUIDPkMixin, TimestampMixin):
     __tablename__ = "properties"
 
     organization_id = Column(UUID(as_uuid=True), ForeignKey("organizations.id"), nullable=False, index=True)
-    location_id = Column(UUID(as_uuid=True), ForeignKey("locations.id"), nullable=False, index=True)
+    location_id = Column(UUID(as_uuid=True), ForeignKey("locations.id"), nullable=True, index=True)  # legacy, being phased out
     name = Column(String, nullable=False)
     number_of_rooms = Column(Integer, nullable=False)
-    water_rate_per_unit = Column(Numeric(10, 2), nullable=False, default=130)
+    county = Column(String, nullable=True)  # nullable only so existing rows can be backfilled
+    water_rate_per_unit = Column(Numeric(10, 1), nullable=False, default=130)
 
-    # Which optional services/charges this property actually uses.
-    # Rent is always mandatory and has no toggle. These flags only control
-    # what shows up during Unit setup - they never affect already-generated
-    # invoices, and unchecking one triggers an explicit, confirmed bulk
-    # zero-out of that fee across the property's units (see routers/properties.py).
     uses_water = Column(Boolean, nullable=False, default=False)
     uses_garbage = Column(Boolean, nullable=False, default=False)
     uses_electricity = Column(Boolean, nullable=False, default=False)

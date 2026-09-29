@@ -37,7 +37,8 @@ interface UnitRow {
   rent: string;
   garbage_fee: string;
   deposit_amount: string;
-  penalty_fee_per_day: string;
+  penalty_fee: string;
+  penalty_period: "daily" | "weekly" | "monthly";
   penalty_grace_days: string;
   parking_fee: string;
   security_fee: string;
@@ -54,7 +55,8 @@ function emptyUnit(index = 1): UnitRow {
     rent: "",
     garbage_fee: "",
     deposit_amount: "",
-    penalty_fee_per_day: "",
+    penalty_fee: "",
+    penalty_period: "daily",
     penalty_grace_days: "0",
     parking_fee: "",
     security_fee: "",
@@ -112,6 +114,15 @@ export default function NewUnitPage() {
 
   loadProperties();
 }, []);
+
+  // If the landlord only has one property, there's nothing to choose —
+  // select it automatically so they don't have to click through a
+  // dropdown of one (unless a specific property already came in via URL).
+  useEffect(() => {
+    if (properties.length === 1 && !propertyId) {
+      setPropertyId(properties[0].id);
+    }
+  }, [properties, propertyId]);
 
 
   useEffect(() => {
@@ -190,6 +201,8 @@ export default function NewUnitPage() {
     capacity - existingCount,
     0
   );
+
+  const hasSingleProperty = properties.length === 1;
 
 
   function updateRow(
@@ -360,9 +373,8 @@ export default function NewUnitPage() {
       garbage_fee: Number(row.garbage_fee || 0),
       deposit_amount: Number(row.deposit_amount || 0),
 
-      penalty_fee_per_day: Number(
-        row.penalty_fee_per_day || 0
-      ),
+      penalty_fee: Number(row.penalty_fee || 0),
+      penalty_period: row.penalty_period,
 
       penalty_grace_days: Number(
         row.penalty_grace_days || 0
@@ -508,29 +520,35 @@ export default function NewUnitPage() {
               Property
             </label>
 
-            <select
-              required
-              value={propertyId}
-              onChange={(event) => {
-                setPropertyId(event.target.value);
-                setRows([emptyUnit()]);
-                setMode("single");
-              }}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
-            >
-              <option value="">
-                Select a property
-              </option>
-
-              {properties.map((property) => (
-                <option
-                  key={property.id}
-                  value={property.id}
-                >
-                  {property.name}
+            {hasSingleProperty ? (
+              <div className="w-full border border-gray-200 bg-gray-50 rounded-lg px-3 py-2.5 text-sm text-gray-600 flex items-center gap-1.5">
+                <Building2 size={14} className="text-gray-400" /> {properties[0].name}
+              </div>
+            ) : (
+              <select
+                required
+                value={propertyId}
+                onChange={(event) => {
+                  setPropertyId(event.target.value);
+                  setRows([emptyUnit()]);
+                  setMode("single");
+                }}
+                className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
+              >
+                <option value="">
+                  Select a property
                 </option>
-              ))}
-            </select>
+
+                {properties.map((property) => (
+                  <option
+                    key={property.id}
+                    value={property.id}
+                  >
+                    {property.name}
+                  </option>
+                ))}
+              </select>
+            )}
 
 
             {selectedProperty && (
@@ -902,17 +920,38 @@ export default function NewUnitPage() {
                       )}
 
                       <Field
-                        label="Penalty per Day (KES)"
+                        label="Penalty Amount (KES)"
                         type="number"
-                        value={row.penalty_fee_per_day}
+                        value={row.penalty_fee}
                         onChange={(value) =>
                           updateRow(
                             index,
-                            "penalty_fee_per_day",
+                            "penalty_fee",
                             value
                           )
                         }
                       />
+
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1">
+                          Penalty Charged
+                        </label>
+                        <select
+                          value={row.penalty_period}
+                          onChange={(event) =>
+                            updateRow(
+                              index,
+                              "penalty_period",
+                              event.target.value
+                            )
+                          }
+                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white"
+                        >
+                          <option value="daily">Per day</option>
+                          <option value="weekly">Per week</option>
+                          <option value="monthly">Per month</option>
+                        </select>
+                      </div>
 
 
                       <Field

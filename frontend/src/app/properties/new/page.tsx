@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, MapPin, DoorOpen, Sparkles, Lightbulb, Droplet, Trash2, Zap, Car, Shield, Wifi, MoreHorizontal } from "lucide-react";
 import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
 import { apiFetch } from "@/lib/api";
-import type { Location } from "@/lib/types";
+import { KENYA_COUNTIES } from "@/lib/kenyaCounties";
 
 const SERVICES = [
   { key: "uses_water", label: "Water", icon: Droplet },
@@ -23,11 +23,10 @@ type ServiceKey = typeof SERVICES[number]["key"];
 
 export default function NewPropertyPage() {
   const router = useRouter();
-  const [locations, setLocations] = useState<Location[]>([]);
   const [name, setName] = useState("");
-  const [locationId, setLocationId] = useState("");
+  const [county, setCounty] = useState("");
   const [numberOfRooms, setNumberOfRooms] = useState("");
-  const [waterRate, setWaterRate] = useState("130");
+  const [waterRate, setWaterRate] = useState("130.0");
   const [services, setServices] = useState<Record<ServiceKey, boolean>>({
     uses_water: false,
     uses_garbage: false,
@@ -39,12 +38,6 @@ export default function NewPropertyPage() {
   });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    apiFetch<Location[]>("/locations/").then(setLocations).catch(() => {});
-  }, []);
-
-  const selectedLocationName = locations.find((l) => l.id === locationId)?.location_name;
 
   function toggleService(key: ServiceKey) {
     setServices((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -60,9 +53,9 @@ export default function NewPropertyPage() {
         method: "POST",
         body: JSON.stringify({
           name,
-          location_id: locationId,
+          county,
           number_of_rooms: Number(numberOfRooms),
-          water_rate_per_unit: Number(waterRate),
+          water_rate_per_unit: Math.round(Number(waterRate) * 10) / 10,
           ...services,
         }),
       });
@@ -113,17 +106,17 @@ export default function NewPropertyPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Location</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-1.5">County</label>
                   <select
                     required
-                    value={locationId}
-                    onChange={(e) => setLocationId(e.target.value)}
+                    value={county}
+                    onChange={(e) => setCounty(e.target.value)}
                     className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
                   >
-                    <option value="">Select a location</option>
-                    {locations.map((loc) => (
-                      <option key={loc.id} value={loc.id}>
-                        {loc.location_name}
+                    <option value="">Select a county</option>
+                    {KENYA_COUNTIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
                       </option>
                     ))}
                   </select>
@@ -141,14 +134,14 @@ export default function NewPropertyPage() {
                     className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                   />
                 </div>
-              </div>
+              
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Water Rate (KES/unit)</label>
                 <input
                   type="number"
                   min={0}
-                  step="0.01"
+                  step="0.1"
                   value={waterRate}
                   onChange={(e) => setWaterRate(e.target.value)}
                   className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
@@ -157,7 +150,7 @@ export default function NewPropertyPage() {
                   Used automatically when recording water readings for this property.
                 </p>
               </div>
-
+            </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Additional Services</label>
                 <p className="text-xs text-gray-400 mb-3">
@@ -224,7 +217,7 @@ export default function NewPropertyPage() {
 
                 <div className="flex items-center gap-1.5 text-sm text-blue-100 mb-5">
                   <MapPin size={14} />
-                  {selectedLocationName || <span className="text-blue-200/50">Location not set</span>}
+                  {county || <span className="text-blue-200/50">County not set</span>}
                 </div>
 
                 <div className="space-y-3 pt-4 border-t border-white/10">

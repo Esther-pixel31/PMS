@@ -74,7 +74,7 @@ export default function SignupPage() {
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-8">
           <div className="relative w-20 h-16 mb-2">
-            <Image src="/Nyumbani_Homes_Logo.png" alt="Nyumbani Homes" fill className="object-contain" />
+            <Image src="/logo-white.png" alt="Nyumbani Homes" fill className="object-contain" />
           </div>
           <h1 className="text-xl font-bold text-gray-900">Create your account</h1>
           <p className="text-sm text-gray-500 mt-1">Start managing your properties in minutes</p>
@@ -113,7 +113,7 @@ export default function SignupPage() {
                 required
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="e.g. Esther Mutua"
+                placeholder="e.g. Jane Doe"
                 className="w-full outline-none text-sm text-gray-800 placeholder:text-gray-400"
               />
             </div>

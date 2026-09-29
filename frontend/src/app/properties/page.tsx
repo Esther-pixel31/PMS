@@ -10,7 +10,8 @@ import ConfirmModal from "@/components/ConfirmModal";
 import Toast from "@/components/Toast";
 import { apiFetch } from "@/lib/api";
 import { useToast } from "@/lib/useToast";
-import type { Property, Location, DisabledServiceImpact, PropertyUpdateResult } from "@/lib/types";
+import { KENYA_COUNTIES } from "@/lib/kenyaCounties";
+import type { Property, DisabledServiceImpact, PropertyUpdateResult } from "@/lib/types";
 
 const SERVICES = [
   { key: "uses_water", label: "Water", icon: Droplet },
@@ -26,7 +27,6 @@ type ServiceKey = typeof SERVICES[number]["key"];
 
 export default function PropertiesPage() {
   const [properties, setProperties] = useState<Property[]>([]);
-  const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editingProperty, setEditingProperty] = useState<Property | null>(null);
@@ -36,12 +36,8 @@ export default function PropertiesPage() {
   async function loadData() {
     setLoading(true);
     try {
-      const [props, locs] = await Promise.all([
-        apiFetch<Property[]>("/properties/"),
-        apiFetch<Location[]>("/locations/"),
-      ]);
+      const props = await apiFetch<Property[]>("/properties/");
       setProperties(props);
-      setLocations(locs);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load properties");
     } finally {
@@ -50,10 +46,6 @@ export default function PropertiesPage() {
   }
 
   useEffect(() => { loadData(); }, []);
-
-  function locationName(locationId: string) {
-    return locations.find((l) => l.id === locationId)?.location_name || "-";
-  }
 
   async function confirmDelete() {
     if (!deletingProperty) return;
@@ -101,7 +93,7 @@ export default function PropertiesPage() {
               <thead>
                 <tr className="text-left text-gray-400 text-xs uppercase tracking-wide bg-gray-50">
                   <th className="px-6 py-3 font-medium">Property Name</th>
-                  <th className="px-6 py-3 font-medium">Location</th>
+                  <th className="px-6 py-3 font-medium">County</th>
                   <th className="px-6 py-3 font-medium">Rentable Units</th>
                   <th className="px-6 py-3 font-medium">Services</th>
                   <th className="px-6 py-3 font-medium text-right">Actions</th>
@@ -120,7 +112,8 @@ export default function PropertiesPage() {
                     </td>
                     <td className="px-6 py-4 text-gray-600">
                       <div className="flex items-center gap-1.5">
-                        <MapPin size={14} className="text-gray-400" /> {locationName(property.location_id)}
+                        <MapPin size={14} className="text-gray-400" />
+                        {property.county || <span className="text-gray-300">Not set</span>}
                       </div>
                     </td>
                     <td className="px-6 py-4 text-gray-600">
@@ -161,7 +154,6 @@ export default function PropertiesPage() {
       {editingProperty && (
         <EditPropertyModal
           property={editingProperty}
-          locations={locations}
           onClose={() => setEditingProperty(null)}
           onDone={() => { setEditingProperty(null); loadData(); showToast("Property updated successfully"); }}
         />
@@ -183,10 +175,10 @@ export default function PropertiesPage() {
 }
 
 function EditPropertyModal({
-  property, locations, onClose, onDone,
-}: { property: Property; locations: Location[]; onClose: () => void; onDone: () => void }) {
+  property, onClose, onDone,
+}: { property: Property; onClose: () => void; onDone: () => void }) {
   const [name, setName] = useState(property.name);
-  const [locationId, setLocationId] = useState(property.location_id);
+  const [county, setCounty] = useState(property.county || "");
   const [numberOfRooms, setNumberOfRooms] = useState(property.number_of_rooms.toString());
   const [waterRate, setWaterRate] = useState(property.water_rate_per_unit.toString());
   const [services, setServices] = useState<Record<ServiceKey, boolean>>({
@@ -209,9 +201,9 @@ function EditPropertyModal({
   function buildPayload() {
     return {
       name,
-      location_id: locationId,
+      county,
       number_of_rooms: Number(numberOfRooms),
-      water_rate_per_unit: Number(waterRate),
+      water_rate_per_unit: Math.round(Number(waterRate) * 10) / 10,
       ...services,
     };
   }
@@ -227,7 +219,6 @@ function EditPropertyModal({
       });
 
       if (result.pending_disables.length > 0) {
-        // Backend hasn't applied anything yet - show what would be affected
         setPendingDisables(result.pending_disables);
         setSubmitting(false);
         return;
@@ -312,10 +303,11 @@ function EditPropertyModal({
                 className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1.5">Location</label>
-              <select required value={locationId} onChange={(e) => setLocationId(e.target.value)}
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">County</label>
+              <select required value={county} onChange={(e) => setCounty(e.target.value)}
                 className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white">
-                {locations.map((loc) => <option key={loc.id} value={loc.id}>{loc.location_name}</option>)}
+                <option value="" disabled>Select a county</option>
+                {KENYA_COUNTIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -327,7 +319,7 @@ function EditPropertyModal({
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Water Rate (KES/unit)</label>
                 <input
-                  type="number" min={0} step="0.01" value={waterRate}
+                  type="number" min={0} step="0.1" value={waterRate}
                   onChange={(e) => setWaterRate(e.target.value)}
                   className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                 />

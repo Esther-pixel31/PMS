@@ -1,5 +1,6 @@
 import uuid
 import zipfile
+import math
 from io import BytesIO
 from datetime import date as date_type
 from fastapi import APIRouter, HTTPException, Query
@@ -234,8 +235,8 @@ def apply_penalty(invoice_id: uuid.UUID, db: DbSession, org: CurrentOrg):
         raise HTTPException(status_code=404, detail="Invoice not found")
 
     unit = invoice.lease.unit
-    if not unit.penalty_fee_per_day or float(unit.penalty_fee_per_day) <= 0:
-        raise HTTPException(status_code=400, detail="This unit has no penalty fee configured")
+    if not unit.penalty_fee or float(unit.penalty_fee) <= 0:
+        raise HTTPException(status_code=400, detail="This unit has no penalty configured")
 
     # Use the date the tenant actually paid (earliest payment on this invoice),
     # not today's date - so a landlord who's slow to log a payment never
@@ -254,9 +255,11 @@ def apply_penalty(invoice_id: uuid.UUID, db: DbSession, org: CurrentOrg):
     if days_late <= 0:
         raise HTTPException(status_code=400, detail="This invoice isn't past its grace period yet")
 
-    daily_rate = float(unit.penalty_fee_per_day)
-    invoice.penalty_amount = days_late * daily_rate
-    invoice.status = InvoiceStatus.overdue
+    period_days = {"daily": 1, "weekly": 7, "monthly": 30}[unit.penalty_period.value]
+    periods = math.ceil(days_late / period_days)
+    invoice.penalty_amount = periods * float(unit.penalty_fee)
+    if invoice.balance > 0:
+        invoice.status = InvoiceStatus.overdue
 
     db.commit()
     db.refresh(invoice)
