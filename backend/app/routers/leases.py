@@ -59,19 +59,21 @@ def create_lease(payload: LeaseCreate, db: DbSession, org: CurrentOrg):
         raise HTTPException(status_code=404, detail="Tenant not found")
 
     lease_data = payload.model_dump()
+
     if lease_data.get("deposit_amount") is None:
         lease_data["deposit_amount"] = float(unit.deposit_amount)
     deposit_amount = float(lease_data.get("deposit_amount") or 0)
-    deposit_held = float(lease_data.get("deposit_held_amount") or 0)
 
     if lease_data["lease_origin"] == LeaseOrigin.migrated_existing:
+        # Existing tenants paid their deposit when the tenancy began, so it's
+        # recorded as fully held (never billed) and can be refunded on move-out.
+        lease_data["deposit_held_amount"] = deposit_amount
         if deposit_amount <= 0:
             deposit_billing_status = DepositBillingStatus.not_required
-        elif deposit_held >= deposit_amount:
-            deposit_billing_status = DepositBillingStatus.paid
+            deposit_custody_status = DepositCustodyStatus.not_held
         else:
-            deposit_billing_status = DepositBillingStatus.pending
-        deposit_custody_status = DepositCustodyStatus.held if deposit_held > 0 else DepositCustodyStatus.not_held
+            deposit_billing_status = DepositBillingStatus.paid
+            deposit_custody_status = DepositCustodyStatus.held
     else:
         deposit_billing_status = DepositBillingStatus.not_required if deposit_amount <= 0 else DepositBillingStatus.pending
         deposit_custody_status = DepositCustodyStatus.not_held

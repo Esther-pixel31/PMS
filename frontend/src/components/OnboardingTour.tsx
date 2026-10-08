@@ -88,14 +88,14 @@ export default function OnboardingTour({ onComplete }: { onComplete: () => void 
 
       {/* Tooltip card */}
       <div
-        className="absolute bg-white rounded-2xl shadow-2xl p-6 w-80 z-10"
+        className="absolute bg-white rounded-2xl shadow-2xl p-6 w-80 max-w-[calc(100vw-2rem)] z-10"
         style={
           highlightRect
-            ? { top: Math.min(highlightRect.top, window.innerHeight - 220), left: Math.min(highlightRect.right + 16, window.innerWidth - 340) }
+            ? { top: Math.min(highlightRect.top, window.innerHeight - 220), left: Math.max(16, Math.min(highlightRect.right + 16, window.innerWidth - 340)) }
             : { top: "50%", left: "50%", transform: "translate(-50%, -50%)" }
         }
       >
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
           <span className="text-xs font-medium text-blue-600">Step {stepIndex + 1} of {STEPS.length}</span>
           <button onClick={finish} className="text-gray-400 hover:text-gray-600">
             <X size={16} />

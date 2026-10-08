@@ -29,16 +29,16 @@ export default function AdminSubscriptionsPage() {
 
   return (
     <div>
-      <header className="h-20 flex items-center px-8 bg-white border-b border-gray-100">
+      <header className="h-20 flex items-center gap-3 pl-16 pr-4 sm:pr-6 lg:px-8 bg-white border-b border-gray-100">
         <h1 className="text-xl font-bold text-gray-900">Subscriptions</h1>
       </header>
 
-      <main className="p-8">
+      <main className="p-4 sm:p-6 lg:p-8">
         {loading && <p className="text-gray-400">Loading...</p>}
 
         {!loading && (
           <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="rtable w-full lg:min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-gray-400 text-xs uppercase tracking-wide bg-gray-50">
                   <th className="px-6 py-3 font-medium">Company</th>
@@ -52,10 +52,10 @@ export default function AdminSubscriptionsPage() {
                 {orgs.map((org) => (
                   <tr key={org.id} className="border-t border-gray-50 hover:bg-gray-50/50">
                     <td className="px-6 py-4 font-medium text-gray-900">{org.name}</td>
-                    <td className="px-6 py-4 text-gray-600 capitalize">{org.subscription_plan}</td>
-                    <td className="px-6 py-4 text-gray-600 capitalize">{org.subscription_status}</td>
-                    <td className="px-6 py-4 text-gray-600">KES {org.total_paid_to_platform.toLocaleString()}</td>
-                    <td className="px-6 py-4 text-right">
+                    <td data-label="Plan" className="px-6 py-4 text-gray-600 capitalize">{org.subscription_plan}</td>
+                    <td data-label="Status" className="px-6 py-4 text-gray-600 capitalize">{org.subscription_status}</td>
+                    <td data-label="Total Paid" className="px-6 py-4 text-gray-600">KES {org.total_paid_to_platform.toLocaleString()}</td>
+                    <td data-label="Actions" className="px-6 py-4 text-right">
                       <button onClick={() => setEditingOrg(org)} className="text-xs text-blue-600 hover:text-blue-700 font-medium">
                         Edit
                       </button>
@@ -63,7 +63,7 @@ export default function AdminSubscriptionsPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
       </main>
@@ -101,7 +101,7 @@ function EditSubscriptionModal({ org, onClose, onDone }: { org: OrgSummary; onCl
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
       <div className="bg-white rounded-2xl p-6 w-full max-w-sm">
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <h3 className="font-bold text-gray-900">Edit Subscription — {org.name}</h3>
           <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
         </div>

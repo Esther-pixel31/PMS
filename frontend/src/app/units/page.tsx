@@ -80,8 +80,8 @@ export default function UnitsPage() {
       <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Units" }]} left={<PageGreeting />} />
 
-      <main className="px-8 pb-8 pt-2">
-        <div className="flex items-center justify-between mb-6">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h2 className="text-lg font-bold text-gray-900">All Units</h2>
             <p className="text-sm text-gray-500 mt-0.5">{units.length} house numbers total</p>
@@ -104,7 +104,7 @@ export default function UnitsPage() {
 
         {!loading && units.length > 0 && (
           <div className="bg-white rounded-2xl border border-gray-100 overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="rtable w-full text-sm">
               <thead>
                 <tr className="text-left text-gray-400 text-xs uppercase tracking-wide bg-gray-50">
                   <th className="px-6 py-3 font-medium">House No.</th>
@@ -133,44 +133,44 @@ export default function UnitsPage() {
                         <span className="font-medium text-gray-900">{unit.house_number}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-gray-600">
+                    <td data-label="Property" className="px-6 py-4 text-gray-600">
                       <div className="flex items-center gap-1.5">
                         <Building2 size={14} className="text-gray-400" /> {unit.property_name}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-gray-600">KES {(unit.rent ?? 0).toLocaleString()}</td>
-                    <td className="px-6 py-4 text-gray-600">KES {(unit.deposit_amount ?? 0).toLocaleString()}</td>
+                    <td data-label="Rent" className="px-6 py-4 text-gray-600">KES {(unit.rent ?? 0).toLocaleString()}</td>
+                    <td data-label="Deposit" className="px-6 py-4 text-gray-600">KES {(unit.deposit_amount ?? 0).toLocaleString()}</td>
                     {showGarbageCol && (
-                      <td className="px-6 py-4 text-gray-600">
+                      <td data-label="Garbage Fee" className="px-6 py-4 text-gray-600">
                         {property?.uses_garbage ? `KES ${(unit.garbage_fee ?? 0).toLocaleString()}` : <span className="text-gray-300">—</span>}
                       </td>
                     )}
                     {showParkingCol && (
-                      <td className="px-6 py-4 text-gray-600">
+                      <td data-label="Parking Fee" className="px-6 py-4 text-gray-600">
                         {property?.uses_parking ? `KES ${(unit.parking_fee ?? 0).toLocaleString()}` : <span className="text-gray-300">—</span>}
                       </td>
                     )}
                     {showSecurityCol && (
-                      <td className="px-6 py-4 text-gray-600">
+                      <td data-label="Security Fee" className="px-6 py-4 text-gray-600">
                         {property?.uses_security ? `KES ${(unit.security_fee ?? 0).toLocaleString()}` : <span className="text-gray-300">—</span>}
                       </td>
                     )}
                     {showInternetCol && (
-                      <td className="px-6 py-4 text-gray-600">
+                      <td data-label="Internet Fee" className="px-6 py-4 text-gray-600">
                         {property?.uses_internet ? `KES ${(unit.internet_fee ?? 0).toLocaleString()}` : <span className="text-gray-300">—</span>}
                       </td>
                     )}
                     {showOtherCol && (
-                      <td className="px-6 py-4 text-gray-600">
+                      <td data-label="Other Fee" className="px-6 py-4 text-gray-600">
                         {property?.uses_other_recurring ? `KES ${(unit.other_recurring_fee ?? 0).toLocaleString()}` : <span className="text-gray-300">—</span>}
                       </td>
                     )}
-                    <td className="px-6 py-4">
+                    <td data-label="Status" className="px-6 py-4">
                       <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${STATUS_STYLES[unit.status]}`}>
                         {unit.status.replace("_", " ")}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
+                    <td data-label="Actions" className="px-6 py-4">
                       <div className="flex items-center justify-end gap-2">
                         <button onClick={() => setEditingUnit(unit)} className="text-gray-400 hover:text-blue-600 p-1.5">
                           <Pencil size={15} />
@@ -289,13 +289,13 @@ function EditUnitModal({
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
       <div className="bg-white rounded-2xl p-6 w-full max-w-md">
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <h3 className="font-bold text-gray-900">Edit Unit — {unit.property_name}</h3>
           <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
         </div>
         {error && <div className="bg-red-50 text-red-600 text-sm rounded-lg px-4 py-2.5 mb-4">{error}</div>}
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">House Number</label>
               <input type="text" required value={houseNumber} onChange={(e) => setHouseNumber(e.target.value)}

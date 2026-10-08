@@ -58,7 +58,7 @@ export default function TicketDetailPage() {
       <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Support", href: "/support" }, { label: "Ticket" }]} left={<PageGreeting />} />
 
-      <main className="px-8 pb-8 pt-2 max-w-3xl">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2 max-w-3xl">
         <button onClick={() => router.push("/support")} className="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-700 mb-4">
           <ArrowLeft size={16} /> Back to tickets
         </button>

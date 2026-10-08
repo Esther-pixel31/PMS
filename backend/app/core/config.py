@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     smtp_username: str | None = None
     smtp_password: str | None = None
     smtp_from_email: str | None = None
+    smtp_from_name: str = "Nyumbani Homes"
     smtp_use_tls: bool = True
 
     mpesa_consumer_key: str | None = None

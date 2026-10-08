@@ -1,3 +1,74 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+html {
+  scroll-behavior: smooth;
+}
+
+/*
+ * Responsive tables: below the lg breakpoint, each row of a `.rtable`
+ * becomes a card and each cell shows its column name (from data-label)
+ * on the left, so nothing is cut off and there's no sideways scrolling.
+ * Cells without a data-label are shown as the card heading.
+ */
+@media (max-width: 1023.98px) {
+  .rtable,
+  .rtable tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+  .rtable thead {
+    display: none;
+  }
+  .rtable tbody tr {
+    display: block;
+    padding: 0.875rem 1rem;
+    border-top: 1px solid #f3f4f6;
+  }
+  .rtable tbody tr {
+    position: relative;
+  }
+  /* Small controls (e.g. expand toggles) sit in the card's top-right corner */
+  .rtable tbody td[data-corner] {
+    position: absolute;
+    top: 0.875rem;
+    right: 1rem;
+    padding: 0;
+  }
+  .rtable tbody tr:first-child {
+    border-top: 0;
+  }
+  .rtable tbody td {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.3rem 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .rtable tbody td:empty {
+    display: none;
+  }
+  .rtable tbody td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    max-width: 45%;
+    text-align: left;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    color: #9ca3af;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+  }
+  .rtable tbody td:not([data-label]) {
+    justify-content: flex-start;
+    text-align: left;
+    padding-bottom: 0.5rem;
+  }
+  .rtable tbody td:not([data-label])::before {
+    display: none;
+  }
+}

@@ -13,10 +13,10 @@ interface BreadcrumbsProps {
 
 export default function Breadcrumbs({ items, left }: BreadcrumbsProps) {
   return (
-    <div className="px-8 pt-6 pb-2 flex items-center justify-between">
+    <div className="px-4 sm:px-6 lg:px-8 pt-6 pb-2 flex flex-wrap items-center justify-between gap-2">
       <div>{left}</div>
 
-      <div className="flex items-center gap-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         {items.map((item, i) => {
           const isLast = i === items.length - 1;
           return (

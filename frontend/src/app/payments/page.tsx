@@ -106,8 +106,8 @@ export default function PaymentsPage() {
       <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Payments" }]} left={<PageGreeting />} />
 
-      <main className="px-8 pb-8 pt-2">
-        <div className="flex items-center justify-between mb-6">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h2 className="text-lg font-bold text-gray-900">All Payments</h2>
             <p className="text-sm text-gray-500 mt-0.5">{payments.length} payments recorded</p>
@@ -159,7 +159,7 @@ export default function PaymentsPage() {
 
         {!loading && payments.length > 0 && (
           <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="rtable w-full lg:min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-gray-400 text-xs uppercase tracking-wide bg-gray-50">
                   <th className="px-6 py-3 font-medium w-8"></th>
@@ -179,7 +179,7 @@ export default function PaymentsPage() {
                   return (
                   <Fragment key={p.id}>
                     <tr className="border-t border-gray-50 hover:bg-gray-50/50">
-                      <td className="px-6 py-4">
+                      <td data-corner className="px-6 py-4">
                         {hasAllocations && (
                           <button
                             onClick={() => toggleExpanded(p.id)}
@@ -191,12 +191,12 @@ export default function PaymentsPage() {
                         )}
                       </td>
                       <td className="px-6 py-4 font-medium text-gray-900">{p.tenant_name}</td>
-                      <td className="px-6 py-4 text-gray-600">{p.house_number}</td>
-                      <td className="px-6 py-4 text-gray-600">{invoiceNumber(p.invoice_id)}</td>
-                      <td className="px-6 py-4 text-gray-600">KES {p.amount.toLocaleString()}</td>
-                      <td className="px-6 py-4 text-gray-600">{p.payment_date}</td>
-                      <td className="px-6 py-4 text-gray-600">{METHOD_LABELS[p.method]}</td>
-                      <td className="px-6 py-4">
+                      <td data-label="House No." className="px-6 py-4 text-gray-600">{p.house_number}</td>
+                      <td data-label="Invoice No." className="px-6 py-4 text-gray-600">{invoiceNumber(p.invoice_id)}</td>
+                      <td data-label="Amount" className="px-6 py-4 text-gray-600">KES {p.amount.toLocaleString()}</td>
+                      <td data-label="Date" className="px-6 py-4 text-gray-600">{p.payment_date}</td>
+                      <td data-label="Method" className="px-6 py-4 text-gray-600">{METHOD_LABELS[p.method]}</td>
+                      <td data-label="Actions" className="px-6 py-4">
                         <div className="flex items-center justify-end gap-2">
                           <button onClick={() => setEditingPayment(p)} className="text-gray-400 hover:text-blue-600 p-1.5">
                             <Pencil size={15} />
@@ -235,7 +235,7 @@ export default function PaymentsPage() {
                   );
                 })}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
       </main>
@@ -296,7 +296,7 @@ function EditPaymentModal({ payment, onClose, onDone }: { payment: PaymentDetail
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
       <div className="bg-white rounded-2xl p-6 w-full max-w-md">
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <h3 className="font-bold text-gray-900">Edit Payment — {payment.tenant_name}</h3>
           <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
         </div>
@@ -316,7 +316,7 @@ function EditPaymentModal({ payment, onClose, onDone }: { payment: PaymentDetail
             <input type="number" min={0} required value={amount} onChange={(e) => setAmount(e.target.value)}
               className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Payment Date</label>
               <input type="date" required value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)}

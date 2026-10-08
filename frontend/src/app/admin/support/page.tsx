@@ -43,8 +43,8 @@ export default function SupportPage() {
       <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Support" }]} left={<PageGreeting />} />
 
-      <main className="px-8 pb-8 pt-2">
-        <div className="flex items-center justify-between mb-6">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h2 className="text-lg font-bold text-gray-900">Support Tickets</h2>
             <p className="text-sm text-gray-500 mt-0.5">Need help? Submit a ticket and we'll get back to you</p>
@@ -70,7 +70,7 @@ export default function SupportPage() {
 
         {!loading && tickets.length > 0 && (
           <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="rtable w-full lg:min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-gray-400 text-xs uppercase tracking-wide bg-gray-50">
                   <th className="px-6 py-3 font-medium">Subject</th>
@@ -86,10 +86,10 @@ export default function SupportPage() {
                         {t.subject}
                       </Link>
                     </td>
-                    <td className="px-6 py-4">
+                    <td data-label="Priority" className="px-6 py-4">
                       <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${PRIORITY_STYLES[t.priority]}`}>{t.priority}</span>
                     </td>
-                    <td className="px-6 py-4">
+                    <td data-label="Status" className="px-6 py-4">
                       <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${STATUS_STYLES[t.status]}`}>
                         {t.status.replace("_", " ")}
                       </span>
@@ -97,7 +97,7 @@ export default function SupportPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
       </main>
@@ -136,7 +136,7 @@ function NewTicketModal({ onClose, onDone }: { onClose: () => void; onDone: () =
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
       <div className="bg-white rounded-2xl p-6 w-full max-w-md">
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <h3 className="font-bold text-gray-900">New Support Ticket</h3>
           <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
         </div>

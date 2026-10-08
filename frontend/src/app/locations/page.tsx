@@ -48,8 +48,8 @@ export default function LocationsPage() {
       <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Location" }]} left={<PageGreeting />} />
 
-      <main className="px-8 pb-8 pt-2">
-        <div className="flex items-center justify-between mb-6">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h2 className="text-lg font-bold text-gray-900">All Locations</h2>
             <p className="text-sm text-gray-500 mt-0.5">{locations.length} locations total</p>
@@ -141,7 +141,7 @@ function EditLocationModal({ location, onClose, onDone }: { location: Location; 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
       <div className="bg-white rounded-2xl p-6 w-full max-w-sm">
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <h3 className="font-bold text-gray-900">Edit Location</h3>
           <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
         </div>

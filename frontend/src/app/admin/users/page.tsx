@@ -26,17 +26,17 @@ export default function AdminUsersPage() {
 
   return (
     <div>
-      <header className="h-20 flex items-center px-8 bg-white border-b border-gray-100">
+      <header className="h-20 flex items-center gap-3 pl-16 pr-4 sm:pr-6 lg:px-8 bg-white border-b border-gray-100">
         <h1 className="text-xl font-bold text-gray-900">Users</h1>
       </header>
 
-      <main className="p-8">
+      <main className="p-4 sm:p-6 lg:p-8">
         {error && <div className="bg-red-50 text-red-600 text-sm rounded-lg p-4 mb-4">{error}</div>}
         {loading && <p className="text-gray-400">Loading...</p>}
 
         {!loading && (
           <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="rtable w-full lg:min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-gray-400 text-xs uppercase tracking-wide bg-gray-50">
                   <th className="px-6 py-3 font-medium">Name</th>
@@ -50,12 +50,12 @@ export default function AdminUsersPage() {
                 {users.map((u) => (
                   <tr key={u.id} className="border-t border-gray-50 hover:bg-gray-50/50">
                     <td className="px-6 py-4 font-medium text-gray-900">{u.full_name}</td>
-                    <td className="px-6 py-4 text-gray-600">{u.email}</td>
-                    <td className="px-6 py-4 text-gray-600">{u.organization_name}</td>
-                    <td className="px-6 py-4 text-gray-600 capitalize">
+                    <td data-label="Email" className="px-6 py-4 text-gray-600">{u.email}</td>
+                    <td data-label="Company" className="px-6 py-4 text-gray-600">{u.organization_name}</td>
+                    <td data-label="Role" className="px-6 py-4 text-gray-600 capitalize">
                       {u.is_platform_admin ? "Admin" : u.role}
                     </td>
-                    <td className="px-6 py-4">
+                    <td data-label="Platform Admin" className="px-6 py-4">
                       {u.is_platform_admin ? (
                         <span className="text-xs font-medium px-2.5 py-1 rounded-full bg-blue-50 text-blue-600">Yes</span>
                       ) : (
@@ -65,7 +65,7 @@ export default function AdminUsersPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
       </main>

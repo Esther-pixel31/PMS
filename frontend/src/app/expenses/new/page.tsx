@@ -57,7 +57,7 @@ export default function NewExpensePage() {
         left={<PageGreeting />}
       />
 
-      <main className="px-8 pb-8 pt-2 max-w-2xl">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2 max-w-2xl">
         <div className="bg-white rounded-2xl border border-gray-100 p-6">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-11 h-11 rounded-xl bg-blue-50 flex items-center justify-center">

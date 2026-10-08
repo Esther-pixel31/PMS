@@ -52,8 +52,8 @@ export default function WaterReadingsPage() {
       <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Water Readings" }]} left={<PageGreeting />} />
 
-      <main className="px-8 pb-8 pt-2">
-        <div className="flex items-center justify-between mb-6">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h2 className="text-lg font-bold text-gray-900">All Water Readings</h2>
             <p className="text-sm text-gray-500 mt-0.5">{readings.length} readings recorded</p>
@@ -79,7 +79,7 @@ export default function WaterReadingsPage() {
 
         {!loading && readings.length > 0 && (
           <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="rtable w-full lg:min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-gray-400 text-xs uppercase tracking-wide bg-gray-50">
                   <th className="px-6 py-3 font-medium">Unit</th>
@@ -100,12 +100,12 @@ export default function WaterReadingsPage() {
                         {unitInfo(r.unit_id)}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-gray-600">{r.reading_date}</td>
-                    <td className="px-6 py-4 text-gray-600">{r.previous_reading}</td>
-                    <td className="px-6 py-4 text-gray-600">{r.current_reading}</td>
-                    <td className="px-6 py-4 text-gray-600">{r.consumption}</td>
-                    <td className="px-6 py-4 text-gray-900 font-medium">KES {r.amount.toLocaleString()}</td>
-                    <td className="px-6 py-4 text-right">
+                    <td data-label="Date" className="px-6 py-4 text-gray-600">{r.reading_date}</td>
+                    <td data-label="Previous" className="px-6 py-4 text-gray-600">{r.previous_reading}</td>
+                    <td data-label="Current" className="px-6 py-4 text-gray-600">{r.current_reading}</td>
+                    <td data-label="Consumed" className="px-6 py-4 text-gray-600">{r.consumption}</td>
+                    <td data-label="Amount" className="px-6 py-4 text-gray-900 font-medium">KES {r.amount.toLocaleString()}</td>
+                    <td data-label="Actions" className="px-6 py-4 text-right">
                       {isLatestReading(r) ? (
                         <button
                           type="button"
@@ -123,7 +123,7 @@ export default function WaterReadingsPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
       </main>

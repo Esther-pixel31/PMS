@@ -62,7 +62,7 @@ export default function NewReportPage() {
         left={<PageGreeting />}
       />
 
-      <main className="px-8 pb-8 pt-2 max-w-2xl">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2 max-w-2xl">
         <div className="bg-white rounded-2xl border border-gray-100 p-6">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-11 h-11 rounded-xl bg-blue-50 flex items-center justify-center">
@@ -106,7 +106,7 @@ export default function NewReportPage() {
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">From</label>
                 <input

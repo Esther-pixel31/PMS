@@ -29,7 +29,6 @@ export default function NewTenantPage() {
 
   const [leaseOrigin, setLeaseOrigin] = useState<LeaseOrigin>("new_tenancy");
   const [billingStartDate, setBillingStartDate] = useState(new Date().toISOString().slice(0, 10));
-  const [depositHeldAmount, setDepositHeldAmount] = useState("");
 
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -121,9 +120,6 @@ export default function NewTenantPage() {
         opening_balance: isMigrated ? (openingBalance ? Number(openingBalance) : 0) : 0,
         lease_origin: leaseOrigin,
         billing_start_date: isMigrated ? billingStartDate : null,
-        deposit_held_amount: isMigrated
-          ? Number(depositHeldAmount || 0)
-          : 0,
       }),
     });
 
@@ -148,7 +144,7 @@ export default function NewTenantPage() {
         left={<PageGreeting />}
       />
 
-      <main className="px-8 pb-8 pt-2">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-100 p-6 h-fit">
             <div className="flex items-center gap-3 mb-6">
@@ -174,7 +170,7 @@ export default function NewTenantPage() {
             {!isAssigningUnit && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Is this a new tenancy or an existing tenant?</label>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <button
                     type="button"
                     onClick={() => setLeaseOrigin("new_tenancy")}
@@ -404,20 +400,6 @@ export default function NewTenantPage() {
                         When you'll start billing them through this system. Prevents accidentally generating invoices for periods before they joined.
                       </p>
                     </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1.5">Deposit Already Held (KES)</label>
-                      <input
-                        type="number"
-                        min={0}
-                        value={depositHeldAmount}
-                        onChange={(e) => setDepositHeldAmount(e.target.value)}
-                        placeholder="0"
-                        className="w-full border border-gray-200 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
-                      />
-                      <p className="text-xs text-gray-500 mt-1">
-                        How much of their deposit you already hold, if any. This won't be auto-billed on their first invoice.
-                      </p>
-                    </div>
                   </div>
                 </div>
               )}
@@ -496,8 +478,8 @@ export default function NewTenantPage() {
                 </p>
               ) : (
                 <p className="text-sm text-gray-500 mt-2">
-                  As an existing tenant, their deposit won't be automatically billed — only what
-                  you explicitly bill later, if anything is still outstanding.
+                  As an existing tenant, their unit's deposit is recorded as already paid and held,
+                  so it won't be billed but can still be refunded when they move out.
                 </p>
               )}
             </div>

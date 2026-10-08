@@ -134,7 +134,7 @@ export default function TopBar() {
           </div>
 
           {searchOpen && (
-            <div className="absolute left-0 mt-2 w-96 bg-white border border-gray-100 rounded-xl shadow-lg z-50 max-h-96 overflow-y-auto">
+            <div className="absolute left-0 mt-2 w-96 max-w-[calc(100vw-2rem)] bg-white border border-gray-100 rounded-xl shadow-lg z-50 max-h-96 overflow-y-auto">
               {!hasResults && (
                 <p className="px-4 py-4 text-sm text-gray-400">No results for &quot;{query}&quot;</p>
               )}
@@ -194,7 +194,7 @@ export default function TopBar() {
           </button>
 
           {notifOpen && (
-            <div className="absolute right-0 mt-2 w-80 bg-white border border-gray-100 rounded-xl shadow-lg z-50 max-h-96 overflow-y-auto">
+            <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] max-w-80 bg-white border border-gray-100 rounded-xl shadow-lg z-50 max-h-96 overflow-y-auto">
               <div className="flex items-center justify-between px-4 py-3 border-b border-gray-50">
                 <span className="text-sm font-semibold text-gray-900">Notifications</span>
                 {unreadCount > 0 && (
@@ -227,7 +227,7 @@ export default function TopBar() {
             <div className="w-9 h-9 rounded-full bg-blue-100 flex items-center justify-center">
               <UserIcon size={18} className="text-blue-600" />
             </div>
-            <span className="text-sm font-medium text-gray-700">{userName}</span>
+            <span className="hidden sm:inline text-sm font-medium text-gray-700 max-w-[10rem] truncate">{userName}</span>
             <ChevronDown size={16} className="text-gray-400" />
           </button>
           {menuOpen && (

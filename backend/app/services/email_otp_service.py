@@ -2,6 +2,7 @@ import os
 import smtplib
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
+from email.utils import formataddr
 from app.core.config import settings
 
 TEMPLATE_PATH = os.path.join(os.path.dirname(__file__), "..", "templates", "otp_email.html")
@@ -23,7 +24,9 @@ def send_otp_email(to_email: str, otp_code: str):
 
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
-    msg["From"] = settings.smtp_from_email or settings.smtp_username
+    from_address = settings.smtp_from_email or settings.smtp_username
+    # A display name makes inboxes show "Nyumbani Homes" instead of "noreply".
+    msg["From"] = formataddr((settings.smtp_from_name, from_address))
     msg["To"] = to_email
 
     msg.attach(MIMEText(plain_body, "plain"))
@@ -32,10 +35,10 @@ def send_otp_email(to_email: str, otp_code: str):
     if settings.smtp_port == 465:
         with smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port) as server:
             server.login(settings.smtp_username, settings.smtp_password)
-            server.sendmail(msg["From"], [to_email], msg.as_string())
+            server.sendmail(from_address, [to_email], msg.as_string())
     else:
         with smtplib.SMTP(settings.smtp_host, settings.smtp_port) as server:
             if settings.smtp_use_tls:
                 server.starttls()
             server.login(settings.smtp_username, settings.smtp_password)
-            server.sendmail(msg["From"], [to_email], msg.as_string())
+            server.sendmail(from_address, [to_email], msg.as_string())

@@ -68,7 +68,7 @@ export default function OrganisationPage() {
       <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Organisation" }]} left={<PageGreeting />} />
 
-      <main className="px-8 pb-8 pt-2">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2">
         {loading && <p className="text-gray-400">Loading...</p>}
 
         {!loading && (
@@ -118,7 +118,7 @@ export default function OrganisationPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1.5">Phone</label>
                     <input

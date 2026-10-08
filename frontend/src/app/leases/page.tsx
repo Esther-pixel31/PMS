@@ -134,8 +134,8 @@ export default function LeasesPage() {
       <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Lease" }]} left={<PageGreeting />} />
 
-      <main className="px-8 pb-8 pt-2">
-        <div className="flex items-center justify-between mb-6">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h2 className="text-lg font-bold text-gray-900">All Leases</h2>
             <p className="text-sm text-gray-500 mt-0.5">{leases.length} leases total</p>
@@ -161,7 +161,7 @@ export default function LeasesPage() {
 
         {!loading && leases.length > 0 && (
           <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="rtable w-full lg:min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-gray-400 text-xs uppercase tracking-wide bg-gray-50">
                   <th className="px-6 py-3 font-medium">Tenant</th>
@@ -182,22 +182,22 @@ export default function LeasesPage() {
                         {tenantName(lease.tenant_id)}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-gray-600">
+                    <td data-label="Unit" className="px-6 py-4 text-gray-600">
                       <div className="flex items-center gap-1.5">
                         <Home size={14} className="text-gray-400" />
                         {unitInfo(lease.unit_id)}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-gray-600">{lease.start_date}</td>
-                    <td className="px-6 py-4 text-gray-600">
+                    <td data-label="Start Date" className="px-6 py-4 text-gray-600">{lease.start_date}</td>
+                    <td data-label="End Date" className="px-6 py-4 text-gray-600">
                       {lease.end_date || (lease.planned_move_out_date ? `Planned: ${lease.planned_move_out_date}` : "-")}
                     </td>
-                    <td className="px-6 py-4">
+                    <td data-label="Status" className="px-6 py-4">
                       <span className={`text-xs font-medium px-2.5 py-1 rounded-full ${STATUS_STYLES[lease.status]}`}>
                         {STATUS_LABELS[lease.status]}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
+                    <td data-label="Deposit" className="px-6 py-4">
                       <div className="flex flex-col gap-1">
                         <span className={`text-xs font-medium px-2 py-0.5 rounded-full w-fit ${DEPOSIT_BILLING_STYLES[lease.deposit_billing_status]}`}>
                           {DEPOSIT_LABELS[lease.deposit_billing_status]}
@@ -209,7 +209,7 @@ export default function LeasesPage() {
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-right">
+                    <td data-label="Actions" className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-3 flex-wrap">
                         <button
                           onClick={() => setDocsModalLease(lease)}
@@ -255,7 +255,7 @@ export default function LeasesPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
       </main>
@@ -622,7 +622,7 @@ function DocumentsModal({
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
       <div className="bg-white rounded-2xl p-6 w-full max-w-md">
-        <div className="flex items-center justify-between mb-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
           <h3 className="font-bold text-gray-900">Lease Documents</h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
             <X size={18} />

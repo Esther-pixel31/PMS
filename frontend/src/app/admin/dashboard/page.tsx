@@ -51,14 +51,14 @@ export default function AdminDashboardPage() {
 
   return (
     <div>
-      <header className="h-20 flex items-center justify-between px-8 bg-white border-b border-gray-100">
+      <header className="h-20 flex items-center justify-between gap-3 pl-16 pr-4 sm:pr-6 lg:px-8 bg-white border-b border-gray-100">
         <h1 className="text-xl font-bold text-gray-900">Dashboard</h1>
         <button onClick={handleLogout} className="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-700">
           <LogOut size={16} /> Log Out
         </button>
       </header>
 
-      <main className="p-8 space-y-6">
+      <main className="p-4 sm:p-6 lg:p-8 space-y-6">
         {error && <div className="bg-red-50 text-red-600 text-sm rounded-lg p-4">{error}</div>}
         {loading && <p className="text-gray-400">Loading...</p>}
 

@@ -62,8 +62,8 @@ export default function ExpensesPage() {
       <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Expenses" }]} left={<PageGreeting />} />
 
-      <main className="px-8 pb-8 pt-2">
-        <div className="flex items-center justify-between mb-6">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h2 className="text-lg font-bold text-gray-900">All Expenses</h2>
             <p className="text-sm text-gray-500 mt-0.5">Total: KES {total.toLocaleString()}</p>
@@ -89,7 +89,7 @@ export default function ExpensesPage() {
 
         {!loading && expenses.length > 0 && (
           <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="rtable w-full lg:min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-gray-400 text-xs uppercase tracking-wide bg-gray-50">
                   <th className="px-6 py-3 font-medium">Date</th>
@@ -104,15 +104,15 @@ export default function ExpensesPage() {
                 {expenses.map((e) => (
                   <tr key={e.id} className="border-t border-gray-50 hover:bg-gray-50/50">
                     <td className="px-6 py-4 text-gray-600">{e.expense_date}</td>
-                    <td className="px-6 py-4">
+                    <td data-label="Property" className="px-6 py-4">
                       <div className="flex items-center gap-1.5 text-gray-700">
                         <Building2 size={14} className="text-gray-400" /> {propertyName(e.property_id)}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-gray-600">{e.category}</td>
-                    <td className="px-6 py-4 text-gray-600">{e.description || "-"}</td>
-                    <td className="px-6 py-4 font-medium text-gray-900">KES {e.amount.toLocaleString()}</td>
-                    <td className="px-6 py-4">
+                    <td data-label="Category" className="px-6 py-4 text-gray-600">{e.category}</td>
+                    <td data-label="Description" className="px-6 py-4 text-gray-600">{e.description || "-"}</td>
+                    <td data-label="Amount" className="px-6 py-4 font-medium text-gray-900">KES {e.amount.toLocaleString()}</td>
+                    <td data-label="Actions" className="px-6 py-4">
                       <div className="flex items-center justify-end gap-2">
                         <button onClick={() => setEditingExpense(e)} className="text-gray-400 hover:text-blue-600 p-1.5">
                           <Pencil size={15} />
@@ -125,7 +125,7 @@ export default function ExpensesPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
       </main>
@@ -189,7 +189,7 @@ function EditExpenseModal({
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
       <div className="bg-white rounded-2xl p-6 w-full max-w-md">
-        <div className="flex items-center justify-between mb-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-1">
           <h3 className="font-bold text-gray-900">Edit Expense</h3>
           <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
             <X size={18} />
@@ -202,7 +202,7 @@ function EditExpenseModal({
         {error && <div className="bg-red-50 text-red-600 text-sm rounded-lg px-4 py-2.5 mb-4">{error}</div>}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Date</label>
               <input

@@ -61,8 +61,8 @@ export default function ReportsPage() {
       <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Reports" }]} left={<PageGreeting />} />
 
-      <main className="px-8 pb-8 pt-2">
-        <div className="flex items-center justify-between mb-6">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h2 className="text-lg font-bold text-gray-900">Generated Reports</h2>
             <p className="text-sm text-gray-500 mt-0.5">{reports.length} reports generated</p>
@@ -89,7 +89,7 @@ export default function ReportsPage() {
 
         {!loading && reports.length > 0 && (
           <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="rtable w-full lg:min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-gray-400 text-xs uppercase tracking-wide bg-gray-50">
                   <th className="px-6 py-3 font-medium">Type</th>
@@ -108,10 +108,10 @@ export default function ReportsPage() {
                         {r.report_type === "property" ? "Property" : "Tenant"}
                       </span>
                     </td>
-                    <td className="px-6 py-4 font-medium text-gray-900">{r.subject_name}</td>
-                    <td className="px-6 py-4 text-gray-600">{r.period_start} to {r.period_end}</td>
-                    <td className="px-6 py-4 text-gray-600">{new Date(r.created_at).toLocaleDateString()}</td>
-                    <td className="px-6 py-4">
+                    <td data-label="Subject" className="px-6 py-4 font-medium text-gray-900">{r.subject_name}</td>
+                    <td data-label="Period" className="px-6 py-4 text-gray-600">{r.period_start} to {r.period_end}</td>
+                    <td data-label="Generated" className="px-6 py-4 text-gray-600">{new Date(r.created_at).toLocaleDateString()}</td>
+                    <td data-label="Actions" className="px-6 py-4">
                       <div className="flex items-center justify-end gap-2">
                         <button onClick={() => handleDownload(r.id, r.subject_name)} className="text-gray-400 hover:text-blue-600 p-1.5">
                           <Download size={15} />
@@ -124,7 +124,7 @@ export default function ReportsPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
       </main>

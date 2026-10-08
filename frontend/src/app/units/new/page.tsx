@@ -478,7 +478,7 @@ export default function NewUnitPage() {
         left={<PageGreeting />}
       />
 
-      <main className="px-8 pb-8 pt-2">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2">
         <div className="max-w-7xl mx-auto space-y-6">
 
           {/* Header */}

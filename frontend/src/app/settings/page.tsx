@@ -40,7 +40,7 @@ export default function SettingsPage() {
       <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Settings" }]} left={<PageGreeting />} />
 
-      <main className="px-8 pb-8 pt-2 max-w-2xl">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2 max-w-2xl">
         <div className="flex gap-2 mb-6">
           {[
             { id: "profile", label: "Profile", icon: User },
@@ -221,7 +221,7 @@ function VerifyPhoneModal({ phone, onClose, onDone }: { phone: string; onClose: 
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
       <div className="bg-white rounded-2xl p-6 w-full max-w-sm">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h3 className="font-bold text-gray-900">Verify Phone Number</h3>
           <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
         </div>
@@ -357,7 +357,7 @@ function Setup2FAModal({ onClose, onDone }: { onClose: () => void; onDone: () =>
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
       <div className="bg-white rounded-2xl p-6 w-full max-w-sm">
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h3 className="font-bold text-gray-900">Set Up Two-Factor Authentication</h3>
           <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
         </div>

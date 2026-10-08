@@ -46,11 +46,11 @@ export default function AdminSettingsPage() {
 
   return (
     <div>
-      <header className="h-20 flex items-center px-8 bg-white border-b border-gray-100">
+      <header className="h-20 flex items-center gap-3 pl-16 pr-4 sm:pr-6 lg:px-8 bg-white border-b border-gray-100">
         <h1 className="text-xl font-bold text-gray-900">Settings</h1>
       </header>
 
-      <main className="p-8 max-w-2xl">
+      <main className="p-4 sm:p-6 lg:p-8 max-w-2xl">
         {loading && <p className="text-gray-400">Loading...</p>}
 
         {!loading && (

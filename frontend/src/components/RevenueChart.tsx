@@ -12,8 +12,8 @@ export default function RevenueChart({ data }: { data: RevenuePoint[] }) {
   const chartData = data.map((p) => ({ ...p, label: formatDay(p.date) }));
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-100 p-6 flex-1 min-w-[400px]">
-      <div className="flex items-center justify-between mb-4">
+    <div className="bg-white rounded-2xl border border-gray-100 p-6 flex-1 min-w-0 w-full lg:min-w-[400px]">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h3 className="font-bold text-gray-900">Revenue Overview</h3>
         <button className="text-sm text-gray-500 border border-gray-200 rounded-lg px-3 py-1.5 flex items-center gap-1">
           This Month

@@ -65,8 +65,8 @@ export default function PropertiesPage() {
       <TopBar />
       <Breadcrumbs items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Property" }]} left={<PageGreeting />} />
 
-      <main className="px-8 pb-8 pt-2">
-        <div className="flex items-center justify-between mb-6">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
             <h2 className="text-lg font-bold text-gray-900">All Properties</h2>
             <p className="text-sm text-gray-500 mt-0.5">{properties.length} properties total</p>
@@ -89,7 +89,7 @@ export default function PropertiesPage() {
 
         {!loading && properties.length > 0 && (
           <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-            <table className="w-full text-sm">
+            <div className="overflow-x-auto"><table className="rtable w-full lg:min-w-[640px] text-sm">
               <thead>
                 <tr className="text-left text-gray-400 text-xs uppercase tracking-wide bg-gray-50">
                   <th className="px-6 py-3 font-medium">Property Name</th>
@@ -110,18 +110,18 @@ export default function PropertiesPage() {
                         <span className="font-medium text-gray-900">{property.name}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-gray-600">
+                    <td data-label="County" className="px-6 py-4 text-gray-600">
                       <div className="flex items-center gap-1.5">
                         <MapPin size={14} className="text-gray-400" />
                         {property.county || <span className="text-gray-300">Not set</span>}
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-gray-600">
+                    <td data-label="Rentable Units" className="px-6 py-4 text-gray-600">
                       <div className="flex items-center gap-1.5">
                         <DoorOpen size={14} className="text-gray-400" /> {property.number_of_rooms}
                       </div>
                     </td>
-                    <td className="px-6 py-4">
+                    <td data-label="Services" className="px-6 py-4">
                       <div className="flex flex-wrap gap-1">
                         {SERVICES.filter((s) => property[s.key]).map((s) => (
                           <span key={s.key} className="text-xs bg-gray-100 text-gray-600 rounded-full px-2 py-0.5">
@@ -133,7 +133,7 @@ export default function PropertiesPage() {
                         )}
                       </div>
                     </td>
-                    <td className="px-6 py-4">
+                    <td data-label="Actions" className="px-6 py-4">
                       <div className="flex items-center justify-end gap-2">
                         <button onClick={() => setEditingProperty(property)} className="text-gray-400 hover:text-blue-600 p-1.5">
                           <Pencil size={15} />
@@ -146,7 +146,7 @@ export default function PropertiesPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </div>
         )}
       </main>
@@ -253,7 +253,7 @@ function EditPropertyModal({
   return (
     <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 px-4">
       <div className="bg-white rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div className="flex items-center justify-between mb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
           <h3 className="font-bold text-gray-900">Edit Property</h3>
           <button onClick={onClose}><X size={18} className="text-gray-400" /></button>
         </div>
@@ -310,7 +310,7 @@ function EditPropertyModal({
                 {KENYA_COUNTIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1.5">Rentable Units</label>
                 <input type="number" min={1} required value={numberOfRooms} onChange={(e) => setNumberOfRooms(e.target.value)}
@@ -328,7 +328,7 @@ function EditPropertyModal({
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">Additional Services</label>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {SERVICES.map(({ key, label, icon: Icon }) => (
                   <label
                     key={key}

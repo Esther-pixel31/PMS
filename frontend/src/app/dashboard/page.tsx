@@ -47,7 +47,7 @@ export default function DashboardPage() {
         }
       />
 
-      <main className="px-8 pb-8 pt-4 space-y-6">
+      <main className="px-4 sm:px-6 lg:px-8 pb-8 pt-4 space-y-6">
         {error && (
           <div className="bg-red-50 text-red-600 text-sm rounded-lg p-4">
             Couldn't load dashboard data: {error}

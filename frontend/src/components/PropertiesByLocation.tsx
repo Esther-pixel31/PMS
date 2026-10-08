@@ -4,7 +4,7 @@ import type { PropertyLocationCount } from "@/lib/types";
 export default function PropertiesByLocation({ data }: { data: PropertyLocationCount[] }) {
   return (
     <div className="bg-white rounded-2xl border border-gray-100 p-6 w-full lg:w-96">
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <h3 className="font-bold text-gray-900">Properties by Location</h3>
         <Link href="/locations" className="text-sm text-blue-600 font-medium hover:underline">
           View All

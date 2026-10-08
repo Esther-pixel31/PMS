@@ -1,5 +1,6 @@
 import smtplib
 from email.message import EmailMessage
+from email.utils import formataddr
 
 from app.core.config import settings
 
@@ -10,7 +11,7 @@ def send_invoice_email(to_email: str, tenant_name: str, invoice_number: str, org
 
     msg = EmailMessage()
     msg["Subject"] = f"Invoice {invoice_number} from {org_name}"
-    msg["From"] = settings.smtp_from_email
+    msg["From"] = formataddr((settings.smtp_from_name, settings.smtp_from_email))
     msg["To"] = to_email
     msg.set_content(
         f"Dear {tenant_name},\n\n"
