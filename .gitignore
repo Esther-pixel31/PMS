@@ -4,11 +4,32 @@ node_modules/
 
 # Python
 venv/
+.venv/
 __pycache__/
 *.pyc
 
 # Environment variables
 .env
+.env.*
+!.env.example
+
+# Docker
+Dockerfile
+**/Dockerfile
+docker-compose.yml
+docker-compose.yaml
+
+# Caddy
+Caddyfile
+**/Caddyfile
+
+# Backups
+backups/
+backup/
+*.bak
+*.backup
+*.sql
+*.dump
 
 # Next.js
 .next/
@@ -20,5 +41,6 @@ out/
 # OS
 .DS_Store
 Thumbs.db
+
 # Runtime-generated reports
 backend/app/generated_reports/*.pdf
