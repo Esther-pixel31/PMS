@@ -6,7 +6,6 @@ import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
 import { apiFetch } from "@/lib/api";
-import { getToken } from "@/lib/auth";
 import type { Property } from "@/lib/types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
@@ -45,7 +44,6 @@ export default function StatementsPage() {
     setError(null);
     setGenerating(fmt);
     try {
-      const token = getToken();
       const params = new URLSearchParams({ format: fmt });
       if (report.needsProperty && propertyId) params.set("property_id", propertyId);
       if (report.needsRange === "dates") {
@@ -58,7 +56,7 @@ export default function StatementsPage() {
       }
 
       const res = await fetch(`${API_BASE}/statements/${reportKey}?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);

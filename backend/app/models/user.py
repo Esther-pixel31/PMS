@@ -6,6 +6,10 @@ from app.core.database import Base
 from app.models.mixins import UUIDPkMixin, TimestampMixin, OrgScopedMixin
 
 
+# Bump when the Terms and Privacy Policy change, so we know which version each user accepted.
+TERMS_VERSION = "2026-10-08"
+
+
 class UserRole(str, enum.Enum):
     landlord = "landlord"   # owns/manages their organization (was "admin" - renamed to avoid confusion with platform admin)
     manager = "manager"     # staff member with elevated permissions within an org
@@ -31,5 +35,7 @@ class User(Base, UUIDPkMixin, TimestampMixin, OrgScopedMixin):
     phone_verified = Column(Boolean, nullable=False, default=False)
     phone_otp_code = Column(String, nullable=True)
     phone_otp_expires_at = Column(DateTime(timezone=True), nullable=True)
+    terms_accepted_at = Column(DateTime(timezone=True), nullable=True)  # null for accounts created before terms existed
+    terms_version = Column(String, nullable=True)
 
     organization = relationship("Organization", back_populates="users")

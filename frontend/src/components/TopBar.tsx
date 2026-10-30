@@ -3,8 +3,8 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Search, Bell, ChevronDown, User as UserIcon, X } from "lucide-react";
-import { clearToken, getUserName } from "@/lib/auth";
-import { apiFetch } from "@/lib/api";
+import { getUserName } from "@/lib/auth";
+import { apiFetch, logout } from "@/lib/api";
 import Link from "next/link";
 
 interface Notification {
@@ -103,8 +103,8 @@ export default function TopBar() {
     setQuery("");
   }
 
-  function handleLogout() {
-    clearToken();
+  async function handleLogout() {
+    await logout();
     router.push("/login");
   }
 

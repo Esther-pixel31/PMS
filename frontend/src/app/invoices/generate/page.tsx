@@ -6,7 +6,6 @@ import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
 import { apiFetch } from "@/lib/api";
-import { getToken } from "@/lib/auth";
 import type { Property } from "@/lib/types";
 
 interface BulkResult {
@@ -96,14 +95,13 @@ export default function GenerateInvoicesPage() {
 
   setDownloading(true);
     try {
-      const token = getToken();
       const params = new URLSearchParams({
         billing_period_start: billingStart,
         billing_period_end: billingEnd,
         ...(propertyId ? { property_id: propertyId } : {}),
       });
       const res = await fetch(`${API_BASE}/invoices/bulk-pdf?${params.toString()}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to download ZIP");
       const blob = await res.blob();

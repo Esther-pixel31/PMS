@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -6,6 +7,19 @@ import {
   Target, HeartHandshake, MapPin, BookOpen, PlayCircle, LifeBuoy, ChevronDown, Smartphone,
 } from "lucide-react";
 import LandingNav from "@/components/LandingNav";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    locale: "en_KE",
+    url: "/",
+    siteName: SITE_NAME,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+};
 
 const STATS = [
   { icon: Building2, value: "500+", label: "Properties Managed" },
@@ -98,6 +112,7 @@ const FOOTER_LINKS = [
   { heading: "Company", links: [
     { label: "About Us", href: "#about" },
     { label: "Contact", href: "#contact" },
+    { label: "Terms & Privacy", href: "/terms" },
     { label: "Log In", href: "/login" },
   ] },
   { heading: "Resources", links: [
@@ -132,9 +147,52 @@ function LinkedinIcon() {
   );
 }
 
+// Structured data so Google understands the product, publisher and plans.
+const JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      logo: `${SITE_URL}/icon.png`,
+      areaServed: "KE",
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      inLanguage: "en-KE",
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: SITE_NAME,
+      url: SITE_URL,
+      description: SITE_DESCRIPTION,
+      applicationCategory: "BusinessApplication",
+      operatingSystem: "Web",
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      offers: PLANS.filter((plan) => plan.price.startsWith("KES")).map((plan) => ({
+        "@type": "Offer",
+        name: plan.name,
+        price: plan.price.replace(/[^0-9]/g, ""),
+        priceCurrency: "KES",
+        description: plan.desc,
+      })),
+    },
+  ],
+};
+
 export default function LandingPage() {
   return (
     <div className="min-h-screen bg-white">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c") }}
+      />
       <LandingNav />
 
       {/* Hero */}
@@ -172,7 +230,7 @@ export default function LandingPage() {
           </div>
 
           <div className="relative h-56 sm:h-80 lg:h-[420px] rounded-2xl overflow-hidden">
-            <Image src="/hero-building.jpg" alt="Modern apartment building" fill className="object-cover" />
+            <Image src="/hero-building.jpg" alt="Modern apartment building" fill preload sizes="(min-width: 1280px) 600px, (min-width: 1024px) 50vw, 100vw" className="object-cover" />
           </div>
         </div>
 
@@ -237,7 +295,7 @@ export default function LandingPage() {
                 </a>
               </div>
               <div className="relative h-36 w-full">
-                <Image src={image} alt={title} fill className="object-cover" />
+                <Image src={image} alt={title} fill sizes="(min-width: 1024px) 360px, (min-width: 640px) 50vw, 100vw" className="object-cover" />
               </div>
             </div>
           ))}
@@ -345,7 +403,7 @@ export default function LandingPage() {
             </p>
           </div>
           <div className="relative h-56 sm:h-72 lg:h-80 rounded-2xl overflow-hidden">
-            <Image src="/feature-properties.jpg" alt="Residential property" fill className="object-cover" />
+            <Image src="/feature-properties.jpg" alt="Residential property" fill sizes="(min-width: 1152px) 560px, (min-width: 1024px) 50vw, 100vw" className="object-cover" />
           </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -460,7 +518,7 @@ export default function LandingPage() {
           </Link>
         </div>
         <div className="relative h-64 lg:h-80 rounded-2xl overflow-hidden">
-          <Image src="/cta-house.jpg" alt="Modern house" fill className="object-cover" />
+          <Image src="/cta-house.jpg" alt="Modern house" fill sizes="(min-width: 1152px) 560px, (min-width: 1024px) 50vw, 100vw" className="object-cover" />
         </div>
       </section>
 
@@ -470,7 +528,7 @@ export default function LandingPage() {
           <div className="col-span-2">
             <div className="flex items-center gap-2 mb-3">
               <div className="relative w-8 h-8">
-                <Image src="/logo-white.png" alt="Nyumbani Homes" fill className="object-contain" />
+                <Image src="/logo-white.png" alt="Nyumbani Homes" fill sizes="32px" className="object-contain" />
               </div>
               <span className="font-bold text-white text-sm">NYUMBANI HOMES</span>
             </div>

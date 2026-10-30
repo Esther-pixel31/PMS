@@ -10,7 +10,6 @@ import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
 import { apiFetch } from "@/lib/api";
-import { getToken } from "@/lib/auth";
 import type { Lease, Tenant, UnitDetailed, DepositCustodyStatus, LeaseDocument, Invoice } from "@/lib/types";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -572,14 +571,13 @@ function DocumentsModal({
     setUploading(true);
     setError(null);
     try {
-      const token = getToken();
       const formData = new FormData();
       formData.append("file", file);
       formData.append("document_type", "contract");
 
       const res = await fetch(`${API_BASE}/leases/${lease.id}/documents`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
         body: formData,
       });
       if (!res.ok) {
@@ -596,9 +594,8 @@ function DocumentsModal({
   }
 
   async function handleDownload(doc: LeaseDocument) {
-    const token = getToken();
     const res = await fetch(`${API_BASE}/leases/${lease.id}/documents/${doc.id}/download`, {
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: "include",
     });
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);

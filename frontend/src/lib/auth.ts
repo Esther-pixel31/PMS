@@ -1,13 +1,12 @@
-const TOKEN_KEY = "access_token";
+// The login token lives in an HttpOnly cookie that JavaScript can't read. We only keep its
+// expiry time here, to know whether we're logged in and when to warn about the session ending.
+const SESSION_EXPIRY_KEY = "session_expires_at";
+const LEGACY_TOKEN_KEY = "access_token";
 const USER_NAME_KEY = "user_name";
 
-export function setToken(token: string) {
-  localStorage.setItem(TOKEN_KEY, token);
-}
-
-export function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(TOKEN_KEY);
+export function setSessionExpiry(expiresAtSeconds: number) {
+  localStorage.setItem(SESSION_EXPIRY_KEY, String(expiresAtSeconds * 1000));
+  localStorage.removeItem(LEGACY_TOKEN_KEY);
 }
 
 export function setUserName(name: string) {
@@ -19,13 +18,15 @@ export function getUserName(): string {
   return localStorage.getItem(USER_NAME_KEY) || "Admin";
 }
 
-export function clearToken() {
-  localStorage.removeItem(TOKEN_KEY);
+export function clearSession() {
+  localStorage.removeItem(SESSION_EXPIRY_KEY);
+  localStorage.removeItem(LEGACY_TOKEN_KEY);
   localStorage.removeItem(USER_NAME_KEY);
 }
 
 export function isLoggedIn(): boolean {
-  return !!getToken();
+  const expiry = getSessionExpiry();
+  return expiry !== null && expiry > Date.now();
 }
 
 const IS_PLATFORM_ADMIN_KEY = "is_platform_admin";
@@ -62,13 +63,8 @@ export function getViewingOrgName(): string | null {
   return localStorage.getItem(VIEW_ORG_NAME_KEY);
 }
 
-export function getTokenExpiry(): number | null {
-  const token = getToken();
-  if (!token) return null;
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    return payload.exp ? payload.exp * 1000 : null; // ms since epoch
-  } catch {
-    return null;
-  }
+export function getSessionExpiry(): number | null {
+  if (typeof window === "undefined") return null;
+  const value = Number(localStorage.getItem(SESSION_EXPIRY_KEY));
+  return value > 0 ? value : null; // ms since epoch
 }

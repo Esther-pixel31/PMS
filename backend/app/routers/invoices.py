@@ -282,10 +282,14 @@ def get_invoice(invoice_id: uuid.UUID, db: DbSession, org: CurrentOrg):
 
 @router.post("/", response_model=InvoiceRead, status_code=201)
 def create_invoice(payload: InvoiceCreate, db: DbSession, org: CurrentOrg):
-    if org.subscription_status == "trial" and org.trial_invoice_count >= 5:
+    if (
+        settings.trial_invoice_limit_enabled
+        and org.subscription_status == "trial"
+        and org.trial_invoice_count >= settings.trial_invoice_limit
+    ):
         raise HTTPException(
             status_code=402,
-            detail="Trial limit reached (5 invoices). Please subscribe to continue.",
+            detail=f"Trial limit reached ({settings.trial_invoice_limit} invoices). Please subscribe to continue.",
         )
 
     lease = (

@@ -1,5 +1,5 @@
 import uuid
-from pydantic import BaseModel, EmailStr, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from app.models.user import UserRole
 
 
@@ -8,6 +8,14 @@ class RegisterRequest(BaseModel):
     full_name: str
     email: str
     password: str
+    accepted_terms: bool = Field(default=False, validate_default=True)  # validated even when omitted
+
+    @field_validator("accepted_terms")
+    @classmethod
+    def must_accept_terms(cls, v: bool) -> bool:
+        if not v:
+            raise ValueError("You must accept the Terms and Privacy Policy to create an account")
+        return v
 
     @field_validator("password")
     @classmethod
@@ -42,7 +50,7 @@ class LoginResponse(BaseModel):
     otp_required: bool = False
     totp_required: bool = False
     email: str | None = None
-    access_token: str | None = None
+    expires_at: int | None = None  # session expiry (epoch seconds); the token itself is in an HttpOnly cookie
 
 
 class VerifyOtpRequest(BaseModel):
@@ -50,8 +58,7 @@ class VerifyOtpRequest(BaseModel):
     otp_code: str
 
 class TokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
+    expires_at: int  # session expiry (epoch seconds); the token itself is in an HttpOnly cookie
 
 
 class UserRead(BaseModel):
@@ -79,3 +86,17 @@ class SendPhoneOtpRequest(BaseModel):
 
 class VerifyPhoneOtpRequest(BaseModel):
     otp_code: str
+
+class TeamMemberCreate(BaseModel):
+    """Body for POST /users - kept out of the URL so the password never lands in server logs."""
+    email: EmailStr
+    password: str
+    full_name: str
+    role: UserRole = UserRole.staff
+
+    @field_validator("role")
+    @classmethod
+    def no_tenant_role(cls, v: UserRole) -> UserRole:
+        if v == UserRole.tenant:
+            raise ValueError("Team members can't be given the tenant role")
+        return v

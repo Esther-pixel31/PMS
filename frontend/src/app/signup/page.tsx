@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Mail, Lock, User, Building2, Eye, EyeOff } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { setToken, setUserName } from "@/lib/auth";
+import { setSessionExpiry, setUserName } from "@/lib/auth";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
 
 export default function SignupPage() {
@@ -16,6 +16,7 @@ export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -25,16 +26,17 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
-      const res = await apiFetch<{ access_token: string }>("/auth/register", {
+      const res = await apiFetch<{ expires_at: number }>("/auth/register", {
         method: "POST",
         body: JSON.stringify({
           organization_name: organizationName,
           full_name: fullName,
           email,
           password,
+          accepted_terms: acceptedTerms,
         }),
       });
-      setToken(res.access_token);
+      setSessionExpiry(res.expires_at);
       setUserName(fullName);
       router.push("/dashboard");
     } catch (err) {
@@ -49,19 +51,21 @@ export default function SignupPage() {
       setError("Please enter your organisation name before signing up with Google.");
       return;
     }
+    if (!acceptedTerms) {
+      setError("Please accept the Terms and Privacy Policy before signing up with Google.");
+      return;
+    }
     setError(null);
     setLoading(true);
     try {
-      const res = await apiFetch<{ access_token: string }>("/auth/google", {
+      // Google sign-in always confirms with a code (emailed, or from an authenticator app),
+      // entered on the login page.
+      const res = await apiFetch<{ otp_required?: boolean; totp_required?: boolean; email?: string }>("/auth/google", {
         method: "POST",
-        body: JSON.stringify({ id_token: idToken, organization_name: organizationName }),
+        body: JSON.stringify({ id_token: idToken, organization_name: organizationName, accepted_terms: acceptedTerms }),
       });
-      setToken(res.access_token);
-
-      const me = await apiFetch<{ full_name: string }>("/auth/me");
-      setUserName(me.full_name);
-
-      router.push("/dashboard");
+      const method = res.totp_required ? "totp" : "otp";
+      router.push(`/login?verify=${encodeURIComponent(res.email || "")}&method=${method}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Google sign-up failed");
     } finally {
@@ -74,7 +78,7 @@ export default function SignupPage() {
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-8">
           <div className="relative w-20 h-16 mb-2">
-            <Image src="/logo-white.png" alt="Nyumbani Homes" fill className="object-contain" />
+            <Image src="/logo-white.png" alt="Nyumbani Homes" fill sizes="80px" className="object-contain" />
           </div>
           <h1 className="text-xl font-bold text-gray-900">Create your account</h1>
           <p className="text-sm text-gray-500 mt-1">Start managing your properties in minutes</p>
@@ -84,10 +88,6 @@ export default function SignupPage() {
           {error && (
             <div className="bg-red-50 text-red-600 text-sm rounded-lg px-4 py-2.5">{error}</div>
           )}
-
-          <div className="flex justify-center mt-2">
-            <GoogleSignInButton onToken={handleGoogleToken} />
-          </div>
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1.5">Organisation Name</label>
@@ -156,6 +156,27 @@ export default function SignupPage() {
             </div>
           </div>
 
+          <label className="flex items-start gap-2.5 text-sm text-gray-600 cursor-pointer">
+            <input
+              type="checkbox"
+              required
+              checked={acceptedTerms}
+              onChange={(e) => setAcceptedTerms(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            />
+            <span>
+              I agree to the{" "}
+              <Link href="/terms" target="_blank" className="text-blue-600 font-medium hover:underline">
+                Terms of Service
+              </Link>{" "}
+              and{" "}
+              <Link href="/terms#privacy" target="_blank" className="text-blue-600 font-medium hover:underline">
+                Privacy Policy
+              </Link>
+              , including how my data is stored and secured.
+            </span>
+          </label>
+
           <button
             type="submit"
             disabled={loading}
@@ -163,6 +184,16 @@ export default function SignupPage() {
           >
             {loading ? "Creating account..." : "Create Account"}
           </button>
+
+          <div className="flex items-center gap-3 text-xs text-gray-400">
+            <span className="h-px flex-1 bg-gray-200" />
+            or
+            <span className="h-px flex-1 bg-gray-200" />
+          </div>
+
+          <div className="flex justify-center">
+            <GoogleSignInButton onToken={handleGoogleToken} />
+          </div>
 
           <p className="text-center text-sm text-gray-500 pt-1">
             Already have an account?{" "}

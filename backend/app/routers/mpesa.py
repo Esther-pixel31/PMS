@@ -3,6 +3,7 @@ from fastapi import APIRouter, HTTPException, Request
 from app.core.database import DbSession
 from app.core.current_org import CurrentOrg
 from app.core.activity_log import log_activity
+from app.core.config import settings
 from app.models.organization import Organization
 from app.services.mpesa_service import initiate_stk_push
 from app.schemas.mpesa import STKPushRequest, TrialStatus
@@ -11,7 +12,6 @@ from app.models.mpesa_transaction import MpesaTransaction
 
 router = APIRouter(prefix="/mpesa", tags=["mpesa"])
 
-TRIAL_INVOICE_LIMIT = 5
 SUBSCRIPTION_AMOUNT = 100  # KES per month
 
 
@@ -19,13 +19,14 @@ SUBSCRIPTION_AMOUNT = 100  # KES per month
 def get_trial_status(org: CurrentOrg):
     is_trial = org.subscription_status == "trial"
     used = org.trial_invoice_count
-    remaining = max(TRIAL_INVOICE_LIMIT - used, 0)
+    limit = settings.trial_invoice_limit
+    remaining = max(limit - used, 0)
     return TrialStatus(
         is_trial=is_trial,
         invoices_used=used,
-        invoice_limit=TRIAL_INVOICE_LIMIT,
+        invoice_limit=limit,
         invoices_remaining=remaining,
-        is_locked=is_trial and used >= TRIAL_INVOICE_LIMIT,
+        is_locked=settings.trial_invoice_limit_enabled and is_trial and used >= limit,
     )
 
 

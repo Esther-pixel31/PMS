@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import Script from "next/script";
 
 declare global {
   interface Window {
@@ -33,5 +34,11 @@ export default function GoogleSignInButton({ onToken }: GoogleSignInButtonProps)
     return () => clearInterval(interval);
   }, [onToken]);
 
-  return <div ref={buttonRef} />;
+  // Loaded here rather than in the root layout so only pages with the button download it.
+  return (
+    <>
+      <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" />
+      <div ref={buttonRef} />
+    </>
+  );
 }

@@ -7,7 +7,6 @@ import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
 import { apiFetch } from "@/lib/api";
-import { getToken } from "@/lib/auth";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
 
@@ -33,9 +32,8 @@ export default function ReportsPage() {
   }, []);
 
   async function handleDownload(id: string, name: string) {
-    const token = getToken();
     const res = await fetch(`${API_BASE}/reports/history/${id}/download`, {
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: "include",
     });
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);

@@ -7,10 +7,10 @@ import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
 import ConfirmModal from "@/components/ConfirmModal";
 import Toast from "@/components/Toast";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, logout } from "@/lib/api";
 import { useToast } from "@/lib/useToast";
 import { useRouter } from "next/navigation";
-import { clearToken, setUserName } from "@/lib/auth";
+import { setUserName } from "@/lib/auth";
 
 type Tab = "profile" | "security" | "privacy";
 
@@ -408,7 +408,7 @@ function PrivacyTab({ showToast }: { showToast: (m: string, t?: "success" | "err
     setDeleteError(null);
     try {
       await apiFetch("/settings/account", { method: "DELETE" });
-      clearToken();
+      await logout();
       router.push("/login");
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Failed to delete account");

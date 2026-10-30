@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     mpesa_callback_url: str | None = None
     mpesa_env: str = "sandbox"
 
+    # Off while the platform is free (M-Pesa subscriptions not live yet). Set TRIAL_INVOICE_LIMIT_ENABLED=true
+    # to block trial organisations after TRIAL_INVOICE_LIMIT invoices again.
+    trial_invoice_limit_enabled: bool = False
+    trial_invoice_limit: int = 5
+
     google_client_id: str | None = None
     google_client_secret: str | None = None
 
@@ -36,6 +41,17 @@ class Settings(BaseSettings):
     twilio_sms_number: str | None = None
 
     public_base_url: str | None = None
+
+    # Comma-separated list of frontend origins allowed to call the API.
+    cors_origins: str = "http://localhost:3000"
+
+    # Login cookie is only sent over HTTPS. Browsers treat http://localhost as secure, so this
+    # can stay on in development; set AUTH_COOKIE_SECURE=false only for plain-HTTP non-localhost hosts.
+    auth_cookie_secure: bool = True
+
+    # Interactive API docs (/docs, /redoc, /openapi.json) reveal every endpoint. Keep them off in
+    # production; set API_DOCS_ENABLED=true in a local .env to use them during development.
+    api_docs_enabled: bool = False
 
     class Config:
         env_file = ".env"

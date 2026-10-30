@@ -20,11 +20,11 @@ export default function LandingNav() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 md:h-20 flex items-center justify-between gap-4">
         <Link href="/" className="flex items-center gap-2 shrink-0">
           <div className="relative w-9 h-9">
-            <Image src="/logo-white.png" alt="Nyumbani Homes" fill className="object-contain" />
+            <Image src="/logo-white.png" alt="Nyumbani Homes" fill sizes="36px" className="object-contain" />
           </div>
           <div className="leading-tight">
             <div className="font-bold text-gray-900 text-sm">NYUMBANI</div>
-            <div className="text-[10px] text-green-600 tracking-wider">SYSTEMS</div>
+            <div className="text-[10px] text-green-600 tracking-wider">HOMES</div>
           </div>
         </Link>
 

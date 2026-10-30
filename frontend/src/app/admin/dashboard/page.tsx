@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, Users2, Grid3x3, User, DollarSign, LogOut, ScrollText } from "lucide-react";
-import { apiFetch } from "@/lib/api";
-import { clearToken } from "@/lib/auth";
+import { apiFetch, logout } from "@/lib/api";
 
 interface Stats {
   total_organizations: number;
@@ -44,8 +43,8 @@ export default function AdminDashboardPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  function handleLogout() {
-    clearToken();
+  async function handleLogout() {
+    await logout();
     router.push("/login");
   }
 

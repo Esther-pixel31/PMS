@@ -8,7 +8,7 @@ from app.schemas.payment_allocation import PaymentAllocationRead
 
 class PaymentCreate(BaseModel):
     invoice_id: uuid.UUID
-    amount: float
+    amount: float = Field(gt=0)
     payment_date: date
     method: PaymentMethod
     reference: str | None = None
@@ -16,7 +16,7 @@ class PaymentCreate(BaseModel):
 
 
 class PaymentUpdate(BaseModel):
-    amount: float | None = None
+    amount: float | None = Field(default=None, gt=0)
     payment_date: date | None = None
     method: PaymentMethod | None = None
     reference: str | None = None

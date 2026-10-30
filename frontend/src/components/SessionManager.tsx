@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import { getTokenExpiry, clearToken, isLoggedIn } from "@/lib/auth";
-import { refreshToken } from "@/lib/api";
+import { getSessionExpiry, isLoggedIn } from "@/lib/auth";
+import { logout, refreshToken } from "@/lib/api";
 
 const IDLE_THRESHOLD_MS = 5 * 60 * 1000;      // no activity for 5 min = idle
 const WARNING_BEFORE_EXPIRY_MS = 2 * 60 * 1000; // show prompt 2 min before token dies
@@ -21,8 +21,8 @@ export default function SessionManager() {
     lastActivity.current = Date.now();
   }, []);
 
-  const doLogout = useCallback(() => {
-    clearToken();
+  const doLogout = useCallback(async () => {
+    await logout();
     window.location.href = "/login";
   }, []);
 
@@ -44,7 +44,7 @@ export default function SessionManager() {
     ACTIVITY_EVENTS.forEach((ev) => window.addEventListener(ev, markActivity));
 
     checkInterval.current = setInterval(async () => {
-      const expiry = getTokenExpiry();
+      const expiry = getSessionExpiry();
       if (!expiry) return;
 
       const msUntilExpiry = expiry - Date.now();

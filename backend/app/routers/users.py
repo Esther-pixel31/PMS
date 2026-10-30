@@ -7,7 +7,7 @@ from app.core.current_user import CurrentUser
 from app.core.current_user import require_role
 from app.core.security import hash_password
 from app.models.user import User, UserRole
-from app.schemas.auth import UserRead
+from app.schemas.auth import UserRead, TeamMemberCreate
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -18,11 +18,9 @@ def list_users(db: DbSession, org: CurrentOrg):
 
 
 @router.post("/", response_model=UserRead, status_code=201, dependencies=[Depends(require_role(UserRole.landlord))])
-def create_user(
-    db: DbSession, org: CurrentOrg,
-    email: str, password: str, full_name: str, role: UserRole = UserRole.staff,
-):
+def create_user(payload: TeamMemberCreate, db: DbSession, org: CurrentOrg):
     """Admin-only: invite a new team member into their organization."""
+    email = payload.email.lower().strip()
     existing = db.query(User).filter(User.email == email).first()
     if existing:
         raise HTTPException(status_code=409, detail="An account with this email already exists")
@@ -30,9 +28,9 @@ def create_user(
     user = User(
         organization_id=org.id,
         email=email,
-        hashed_password=hash_password(password),
-        full_name=full_name,
-        role=role,
+        hashed_password=hash_password(payload.password),
+        full_name=payload.full_name,
+        role=payload.role,
     )
     return save(db, user)
 

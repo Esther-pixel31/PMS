@@ -216,6 +216,7 @@ export default function Sidebar() {
               src="/logo-white.png"
               alt="Nyumbani Homes"
               fill
+              sizes="80px"
               className="object-contain"
             />
           </div>
@@ -344,6 +345,7 @@ export default function Sidebar() {
               src="/sidebar-illustration.png"
               alt=""
               fill
+              sizes="256px"
               className="object-contain object-bottom"
             />
           </div>

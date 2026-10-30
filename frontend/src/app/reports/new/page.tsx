@@ -6,7 +6,6 @@ import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
 import { apiFetch } from "@/lib/api";
-import { getToken } from "@/lib/auth";
 import type { Property, Tenant } from "@/lib/types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1";
@@ -31,10 +30,9 @@ export default function NewReportPage() {
     setError(null);
     setGenerating(true);
     try {
-      const token = getToken();
       const path = tab === "property" ? `/reports/properties/${subjectId}/pdf` : `/reports/tenants/${subjectId}/pdf`;
       const res = await fetch(`${API_BASE}${path}?start_date=${startDate}&end_date=${endDate}`, {
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
       });
       if (!res.ok) {
         const body = await res.json().catch(() => null);

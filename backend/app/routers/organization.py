@@ -1,54 +1,38 @@
 import uuid
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
 
 from app.core.database import DbSession, save
+from app.core.current_org import CurrentOrg
+from app.core.current_user import CurrentUser, require_role
 from app.models.organization import Organization
-from app.models.property import Property
-from app.schemas.organization import OrganizationCreate, OrganizationUpdate, OrganizationRead
+from app.models.user import UserRole
+from app.schemas.organization import OrganizationUpdate, OrganizationRead
 
+# Users can only read/update their own organization. Listing, creating and deleting
+# organizations is platform-admin work and lives in the /admin router.
 router = APIRouter(prefix="/organizations", tags=["organizations"])
 
 
-@router.get("/", response_model=list[OrganizationRead])
-def list_organizations(db: DbSession):
-    return db.query(Organization).all()
+def _get_accessible_org(organization_id: uuid.UUID, db: DbSession, org: Organization, user) -> Organization:
+    # The user's own org, or the org a platform admin is currently viewing (X-View-Org-Id).
+    if organization_id not in (org.id, user.organization_id):
+        raise HTTPException(status_code=404, detail="Organization not found")
+    return db.query(Organization).filter(Organization.id == organization_id).first()
 
 
 @router.get("/{organization_id}", response_model=OrganizationRead)
-def get_organization(organization_id: uuid.UUID, db: DbSession):
-    org = db.query(Organization).filter(Organization.id == organization_id).first()
-    if not org:
-        raise HTTPException(status_code=404, detail="Organization not found")
-    return org
+def get_organization(organization_id: uuid.UUID, db: DbSession, org: CurrentOrg, user: CurrentUser):
+    return _get_accessible_org(organization_id, db, org, user)
 
 
-@router.post("/", response_model=OrganizationRead, status_code=201)
-def create_organization(payload: OrganizationCreate, db: DbSession):
-    org = Organization(**payload.model_dump())
-    return save(db, org)
-
-
-@router.put("/{organization_id}", response_model=OrganizationRead)
-def update_organization(organization_id: uuid.UUID, payload: OrganizationUpdate, db: DbSession):
-    org = db.query(Organization).filter(Organization.id == organization_id).first()
-    if not org:
-        raise HTTPException(status_code=404, detail="Organization not found")
-
+@router.put(
+    "/{organization_id}", response_model=OrganizationRead,
+    dependencies=[Depends(require_role(UserRole.landlord))],
+)
+def update_organization(
+    organization_id: uuid.UUID, payload: OrganizationUpdate, db: DbSession, org: CurrentOrg, user: CurrentUser,
+):
+    target = _get_accessible_org(organization_id, db, org, user)
     for field, value in payload.model_dump(exclude_unset=True).items():
-        setattr(org, field, value)
-
-    return save(db, org)
-
-
-@router.delete("/{organization_id}", status_code=204)
-def delete_organization(organization_id: uuid.UUID, db: DbSession):
-    org = db.query(Organization).filter(Organization.id == organization_id).first()
-    if not org:
-        raise HTTPException(status_code=404, detail="Organization not found")
-
-    has_properties = db.query(Property).filter(Property.organization_id == organization_id).first()
-    if has_properties:
-        raise HTTPException(status_code=409, detail="Organization has properties assigned - remove them first")
-
-    db.delete(org)
-    db.commit()
+        setattr(target, field, value)
+    return save(db, target)

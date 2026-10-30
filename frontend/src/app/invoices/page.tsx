@@ -7,7 +7,6 @@ import TopBar from "@/components/TopBar";
 import Breadcrumbs from "@/components/Breadcrumbs";
 import PageGreeting from "@/components/PageGreeting";
 import { apiFetch } from "@/lib/api";
-import { getToken } from "@/lib/auth";
 import type { Invoice, Lease, Tenant } from "@/lib/types";
 
 const STATUS_STYLES: Record<string, string> = {
@@ -51,9 +50,8 @@ export default function InvoicesPage() {
   }
 
   async function downloadPdf(id: string, invoiceNumber: string) {
-    const token = getToken();
     const res = await fetch(`${API_BASE}/invoices/${id}/pdf`, {
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: "include",
     });
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);

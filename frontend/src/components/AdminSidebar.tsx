@@ -63,7 +63,7 @@ export default function AdminSidebar() {
 
         <div className="flex flex-col items-center pt-8 pb-6 px-6">
           <div className="relative w-16 h-16 mb-2">
-            <Image src="/logo-white.png" alt="Nyumbani Homes" fill className="object-contain" />
+            <Image src="/logo-white.png" alt="Nyumbani Homes" fill sizes="64px" className="object-contain" />
           </div>
           <div className="flex items-center gap-1.5 text-white">
             <ShieldCheck size={14} />

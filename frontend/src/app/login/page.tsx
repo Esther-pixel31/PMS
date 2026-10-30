@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { Mail, Lock, Eye, EyeOff } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { setToken, setUserName, setPlatformAdmin } from "@/lib/auth";
+import { setSessionExpiry, setUserName, setPlatformAdmin } from "@/lib/auth";
 import GoogleSignInButton from "@/components/GoogleSignInButton";
 
 type Step = "credentials" | "otp" | "totp";
@@ -24,8 +24,18 @@ export default function LoginPage() {
   const [resending, setResending] = useState(false);
   const [resendMessage, setResendMessage] = useState<string | null>(null);
 
-  async function finishLogin(accessToken: string) {
-    setToken(accessToken);
+  // Google sign-up on /signup sends new users here to enter their emailed code.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const verifyEmail = params.get("verify");
+    if (verifyEmail) {
+      setPendingEmail(verifyEmail);
+      setStep(params.get("method") === "totp" ? "totp" : "otp");
+    }
+  }, []);
+
+  async function finishLogin(expiresAt: number) {
+    setSessionExpiry(expiresAt);
     const me = await apiFetch<{ full_name: string; is_platform_admin: boolean }>("/auth/me");
     setUserName(me.full_name);
     setPlatformAdmin(me.is_platform_admin);
@@ -82,11 +92,11 @@ export default function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      const res = await apiFetch<{ access_token: string }>("/auth/verify-otp", {
+      const res = await apiFetch<{ expires_at: number }>("/auth/verify-otp", {
         method: "POST",
         body: JSON.stringify({ email: pendingEmail, otp_code: code }),
       });
-      await finishLogin(res.access_token);
+      await finishLogin(res.expires_at);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verification failed");
     } finally {
@@ -99,11 +109,11 @@ export default function LoginPage() {
     setError(null);
     setLoading(true);
     try {
-      const res = await apiFetch<{ access_token: string }>("/auth/verify-totp", {
+      const res = await apiFetch<{ expires_at: number }>("/auth/verify-totp", {
         method: "POST",
         body: JSON.stringify({ email: pendingEmail, code }),
       });
-      await finishLogin(res.access_token);
+      await finishLogin(res.expires_at);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Verification failed");
     } finally {
@@ -133,7 +143,7 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-8">
           <div className="relative w-20 h-16 mb-2">
-            <Image src="/logo-white.png" alt="Nyumbani Homes" fill className="object-contain" />
+            <Image src="/logo-white.png" alt="Nyumbani Homes" fill sizes="80px" className="object-contain" />
           </div>
           <h1 className="text-xl font-bold text-gray-900">Welcome back</h1>
           <p className="text-sm text-gray-500 mt-1">Log in to manage your properties</p>

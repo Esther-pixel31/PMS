@@ -13,15 +13,7 @@ __pycache__/
 .env.*
 !.env.example
 
-# Docker
-Dockerfile
-**/Dockerfile
-docker-compose.yml
-docker-compose.yaml
 
-# Caddy
-Caddyfile
-**/Caddyfile
 
 # Backups
 backups/
@@ -30,6 +22,8 @@ backup/
 *.backup
 *.sql
 *.dump
+*.gpg
+scripts/db_backup/backup.env
 
 # Next.js
 .next/

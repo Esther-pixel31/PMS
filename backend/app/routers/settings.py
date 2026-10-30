@@ -1,4 +1,4 @@
-import random
+import secrets
 import string
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, HTTPException, Request
@@ -12,7 +12,7 @@ router = APIRouter(prefix="/settings", tags=["settings"])
 
 
 def _generate_otp() -> str:
-    return "".join(random.choices(string.digits, k=6))
+    return "".join(secrets.choice(string.digits) for _ in range(6))
 
 
 @router.put("/profile", response_model=UserRead)
@@ -48,7 +48,8 @@ def send_phone_otp(request: Request, payload: SendPhoneOtpRequest, db: DbSession
 
 
 @router.post("/phone/verify-otp", response_model=UserRead)
-def verify_phone_otp(payload: VerifyPhoneOtpRequest, db: DbSession, user: CurrentUser):
+@limiter.limit("5/15minute")
+def verify_phone_otp(request: Request, payload: VerifyPhoneOtpRequest, db: DbSession, user: CurrentUser):
     if not user.phone_otp_code:
         raise HTTPException(status_code=400, detail="No verification pending")
     if user.phone_otp_expires_at and user.phone_otp_expires_at < datetime.now(timezone.utc):

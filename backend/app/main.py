@@ -1,5 +1,3 @@
-import os
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.routers import properties, units, locations, tenants, leases, invoices, water_readings, organization, payments, reports, auth, users, dashboard, billing
@@ -8,16 +6,29 @@ from app.routers import settings as settings_router
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from app.core.limiter import limiter
+from app.core.config import settings
 
-app = FastAPI(title="Property Management System API", version="0.1.0")
+app = FastAPI(
+    title="Property Management System API", version="0.1.0",
+    docs_url="/docs" if settings.api_docs_enabled else None,
+    redoc_url="/redoc" if settings.api_docs_enabled else None,
+    openapi_url="/openapi.json" if settings.api_docs_enabled else None,
+)
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-allowed_origins = os.getenv(
-    "CORS_ORIGINS",
-    "http://localhost:3000"
-).split(",")
+allowed_origins = [origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()]
+
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return response
+
 
 app.add_middleware(
     CORSMiddleware,
