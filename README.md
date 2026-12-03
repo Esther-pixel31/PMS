@@ -89,8 +89,8 @@ The goal was a **production-ready foundation** for digitizing property operation
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/<your-username>/<your-repo>.git
-cd <your-repo>
+git clone https://github.com/Esther-pixel31/PMS.git
+cd PMS
 
 # 2. Create your environment file and fill in the values
 cp .env.example .env
